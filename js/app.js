@@ -242,7 +242,16 @@ window.App = {
     const x = byId(kind === 'invoice' ? 'invoices' : 'quotes', id);
     try { navigator.clipboard.writeText(waText(x, kind)).then(() => note('نُسخ النص'), () => note('تعذّر النسخ')); } catch (e) { note('تعذّر النسخ'); }
   },
-  printDoc() { try { window.print(); } catch (e) { note('الطباعة غير متاحة هنا'); } },
+  // تُنسخ الفاتورة وحدها إلى حاوية طباعة مستقلة، فتخرج صفحة واحدة بلا تكرار
+  printDoc() {
+    const d = $('#doc'); if (!d) return;
+    let r = $('#printroot'); if (!r) { r = document.createElement('div'); r.id = 'printroot'; document.body.appendChild(r); }
+    r.innerHTML = ''; const c = d.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('.noprint').forEach(x => x.remove()); r.appendChild(c);
+    document.body.classList.add('printing');
+    const done = () => { document.body.classList.remove('printing'); r.innerHTML = ''; removeEventListener('afterprint', done); };
+    addEventListener('afterprint', done);
+    try { window.print(); } catch (e) { done(); note('الطباعة غير متاحة هنا'); }
+  },
   bankCopy(id) { invoiceView(id, true); },
   async pickLogo(inp) {
     const f = inp.files[0]; if (!f) return;
