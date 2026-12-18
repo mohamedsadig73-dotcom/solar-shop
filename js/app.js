@@ -7,7 +7,7 @@ function renderSetup() {
     <div class="card">
       <label style="margin-top:0">اسم المحل</label><input id="s_shop" placeholder="مثلاً: زهرة المدائن للطاقة الشمسية">
       <label>اسم المدير</label><input id="s_name">
-      <div class="f2"><div><label>رمز الدخول</label><input id="s_pin" type="password" inputmode="numeric" placeholder="4 أرقام أو أكثر"></div>
+      <div class="f2"><div><label>رمز الدخول</label><input id="s_pin" type="password" inputmode="numeric" placeholder="6 أرقام أو أكثر"></div>
       <div><label>تأكيد الرمز</label><input id="s_pin2" type="password" inputmode="numeric"></div></div>
     </div>
     <div class="card">
@@ -26,12 +26,12 @@ async function doSetup() {
   const shop = v('s_shop').trim(), name = v('s_name').trim(), pin = v('s_pin'), pin2 = v('s_pin2');
   const err = t => { $('#serr').textContent = t; };
   if (!shop || !name) return err('اكتب اسم المحل واسم المدير');
-  if (pin.length < 4) return err('الرمز 4 أرقام على الأقل');
+  const pp = pinProblem(pin, 'manager'); if (pp) return err(pp);
   if (pin !== pin2) return err('الرمزان غير متطابقين');
   const names = ['s_l1', 's_l2', 's_l3', 's_l4'].map(v).map(s => s.trim()).filter(Boolean);
   if (!names.length) return err('أضف فرعاً واحداً على الأقل');
   await put('meta', { id: 'shop', name: shop });
-  const mgr = await add('users', { name, role: 'manager', location_id: null, pin: await sha(pin), active: true });
+  const mgr = await add('users', { name, role: 'manager', location_id: null, pin: await hashPin(pin), active: true });
   S.user = mgr;
   for (let i = 0; i < names.length; i++) {
     const wh = i === names.length - 1 && names.length > 1;
@@ -42,7 +42,8 @@ async function doSetup() {
   await seedItemCats();
   const r = num(v('s_rate'));
   if (r > 0) await add('exchange_rates', { date: today(), rate: r });
-  S.loc = locs()[0].id; S.view = 'home'; render();
+  S.loc = locs()[0].id; S.view = 'home'; S.sub = {};
+  await Sess.start(mgr); render();
 }
 async function createAccounts(l) {
   const ms = l.type === 'warehouse' ? METHODS.filter(m => m.k === 'cash') : METHODS;
@@ -60,18 +61,66 @@ function renderLogin() {
       <label>رمز الدخول</label><input id="l_p" type="password" inputmode="numeric" autocomplete="current-password" onkeydown="if(event.key==='Enter')App.login()">
     </div>
     <div class="err center" id="lerr"></div>
-    <button class="btn pri" style="width:100%;min-height:50px;font-size:16px" onclick="App.login()">دخول</button>
-    ${byId('meta', 'demo') ? '<p class="muted center" style="margin-top:16px">بيانات تجريبية: المدير جدو برمز 1234، والموظفون برمز 1111</p>' : ''}</div>`;
+    <button class="btn pri" id="l_btn" style="width:100%;min-height:50px;font-size:16px" onclick="App.login()">دخول</button>
+    ${byId('meta', 'demo') ? '<p class="muted center" style="margin-top:16px">بيانات تجريبية: المدير جدو برمز 246810، والموظفون برمز 1111</p>' : ''}</div>`;
   setTimeout(() => $('#l_p')?.focus(), 50);
 }
+let LOGIN_BUSY = false;
 async function doLogin() {
-  const u = byId('users', v('l_u'));
-  if (!u || u.pin !== await sha(v('l_p'))) { $('#lerr').textContent = 'الرمز غير صحيح'; return; }
-  S.user = u;
-  S.loc = u.location_id || locs()[0]?.id;
-  S.view = 'home'; S.sub = {};
-  await Sess.start(u);
-  render();
+  if (LOGIN_BUSY) return;
+  const err = t => { $('#lerr').textContent = t; };
+  let u = byId('users', v('l_u'));
+  const pin = v('l_p');
+  if (!u || u.active === false) return err('هذا المستخدم غير متاح');
+  if (!pin) return err('اكتب رمز الدخول');
+  const w = Lockout.wait(u.id);
+  if (w) return err(`محاولات خاطئة كثيرة. حاول بعد ${mins(w)}`);
+  LOGIN_BUSY = true;
+  const btn = $('#l_btn'); if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحقق…'; }
+  try {
+    if (!(await checkPin(pin, u.pin))) {
+      const r = Lockout.fail(u.id);
+      $('#l_p').value = ''; $('#l_p').focus();
+      return err(r.wait ? `محاولات خاطئة كثيرة. أُقفل الدخول لهذا المستخدم ${mins(r.wait)}`
+        : r.left <= 2 ? `الرمز غير صحيح · تبقّت ${r.left === 1 ? 'محاولة واحدة' : 'محاولتان'} قبل القفل` : 'الرمز غير صحيح');
+    }
+    Lockout.clear(u.id);
+    // ترقية بصمة الرمز القديمة بصمت إلى الصيغة الجديدة
+    if (pinIsLegacy(u.pin)) { await upd('users', u, { pin: await hashPin(pin) }, 'pin_upgrade'); u = byId('users', u.id); }
+    S.user = u;
+    S.loc = u.location_id || locs()[0]?.id;
+    S.view = 'home'; S.sub = {};
+    // مدير برمز أقصر من الحد الجديد: يُطلب منه رمز جديد قبل المتابعة
+    if (u.role === 'manager' && pinProblem(pin, 'manager')) return renderPinUpgrade(u);
+    await Sess.start(u);
+    render();
+  } finally {
+    LOGIN_BUSY = false;
+    if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'دخول'; }
+  }
+}
+// شاشة إلزامية لتحديث رمز المدير الضعيف (لا يمكن تجاوزها إلا بتسجيل الخروج)
+function renderPinUpgrade(u) {
+  $('#app').innerHTML = `<div class="login">
+    <div class="logo bmk">${markSVG('color')}</div><h2 class="center" style="margin-bottom:4px">حدّث رمز المدير</h2>
+    <p class="center muted" style="margin:0 0 18px">حساب المدير يتحكم في الأسعار والخزن وكل الفروع، لذلك يحتاج رمزاً من ${PIN_MIN.manager} أرقام على الأقل.</p>
+    <div class="card">
+      <label style="margin-top:0">الرمز الجديد</label><input id="pu_1" type="password" inputmode="numeric" autocomplete="new-password">
+      <label>تأكيد الرمز</label><input id="pu_2" type="password" inputmode="numeric" autocomplete="new-password" onkeydown="if(event.key==='Enter')App.pinUpgrade()">
+      <div class="err" id="puerr"></div></div>
+    <button class="btn pri" id="pu_btn" style="width:100%;min-height:50px;font-size:16px" onclick="App.pinUpgrade()">حفظ والمتابعة</button>
+    <button class="btn" style="width:100%;margin-top:10px;min-height:50px" onclick="App.logout()">تسجيل الخروج</button></div>`;
+  setTimeout(() => $('#pu_1')?.focus(), 50);
+}
+async function doPinUpgrade() {
+  const a = v('pu_1'), b = v('pu_2'), err = t => { $('#puerr').textContent = t; };
+  const pp = pinProblem(a, 'manager'); if (pp) return err(pp);
+  if (a !== b) return err('الرمزان غير متطابقين');
+  $('#pu_btn').disabled = true;
+  await upd('users', S.user, { pin: await hashPin(a) }, 'pin_change');
+  S.user = byId('users', S.user.id);
+  await Sess.start(S.user);
+  render(); note('تم تحديث رمز المدير');
 }
 
 /* ===================== الإطار ===================== */
@@ -111,7 +160,7 @@ function meSheet() {
 /* ===================== التوجيه ===================== */
 const VIEWS = { home: vHome, sales: vSales, stock: vStock, money: vMoney, reports: vReports, settings: vSettings };
 window.App = {
-  setup: doSetup, login: doLogin, me: meSheet,
+  setup: doSetup, login: doLogin, pinUpgrade: doPinUpgrade, me: meSheet,
   range(k, p) { [S.f[k].from, S.f[k].to] = rangeOf(p); render(); }, rangeCustom,
   sset: settingsSheet, transferView, expenseView,
   xlTemplate, xlRead, xlApply, bulkPriceForm,

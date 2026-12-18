@@ -18,6 +18,60 @@ async function sha(p) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('solar-shop:' + p));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
+/* ===================== رموز الدخول =====================
+   PBKDF2-SHA256 بملح عشوائي لكل مستخدم و150 ألف دورة: تخمين الرمز من بصمته يصبح بطيئاً ومكلفاً،
+   والرمز نفسه لا يُحفظ في أي مكان. الصيغة القديمة (SHA-256 بملح ثابت) تُقبل مرة واحدة وتُرقّى تلقائياً. */
+const PIN_ITER = 150000;
+const PIN_MIN = { manager: 6, employee: 4 };
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function pbkdf2(pin, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, k, 256)));
+}
+// مقارنة بزمن ثابت
+const sameStr = (a, b) => { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
+async function hashPin(pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${PIN_ITER}$${b64(salt)}$${await pbkdf2(pin, salt, PIN_ITER)}`;
+}
+async function checkPin(pin, stored) {
+  stored = String(stored || '');
+  if (!stored || !pin) return false;
+  if (stored.startsWith('pbkdf2$')) {
+    const [, it, salt, h] = stored.split('$');
+    return sameStr(await pbkdf2(pin, unb64(salt), +it), h);
+  }
+  return sameStr(await sha(pin), stored);
+}
+const pinIsLegacy = stored => !String(stored || '').startsWith('pbkdf2$') || +String(stored).split('$')[1] < PIN_ITER;
+// قواعد الرمز عند إنشائه أو تغييره (لا تُطبَّق على الرموز الحالية إلا عند تغييرها)
+function pinProblem(pin, role) {
+  const min = PIN_MIN[role] || 4, who = role === 'manager' ? 'رمز المدير' : 'الرمز';
+  if (!/^\d+$/.test(pin)) return 'الرمز أرقام فقط';
+  if (pin.length < min) return `${who} ${min} أرقام على الأقل`;
+  if (/^(\d)\1+$/.test(pin) || '01234567890123456789'.includes(pin) || '98765432109876543210'.includes(pin)) return 'الرمز سهل التخمين: تجنّب الأرقام المتكررة أو المتسلسلة';
+  return '';
+}
+/* قفل الدخول بعد المحاولات الخاطئة (على هذا الجهاز):
+   5 محاولات خاطئة ← قفل 5 دقائق، ثم تتضاعف المدة مع كل خطأ جديد حتى ساعة. ينتهي العدّاد بأول دخول صحيح. */
+const Lockout = (() => {
+  const KEY = 'solar-shop:lockout', FREE = 5, BASE = 5 * 60e3, CAP = 60 * 60e3;
+  const all = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+  const save = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
+  return {
+    wait(uid) { const r = all()[uid]; return r && r.until > Date.now() ? r.until - Date.now() : 0; },
+    fail(uid) {
+      const o = all(), r = o[uid] || { n: 0, until: 0 };
+      r.n++;
+      if (r.n >= FREE) r.until = Date.now() + Math.min(CAP, BASE * 2 ** (r.n - FREE));
+      o[uid] = r; save(o);
+      return { left: Math.max(0, FREE - r.n), wait: r.until > Date.now() ? r.until - Date.now() : 0 };
+    },
+    clear(uid) { const o = all(); if (o[uid]) { delete o[uid]; save(o); } }
+  };
+})();
+const mins = ms => { const m = Math.ceil(ms / 60e3); return m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : m <= 10 ? m + ' دقائق' : m + ' دقيقة'; };
 
 /* ===================== التخزين المحلي (IndexedDB) ===================== */
 const STORES = ['meta', 'locations', 'users', 'cash_accounts', 'cash_moves', 'expense_categories', 'expenses', 'exchange_rates', 'day_closings', 'audit_log',
@@ -53,7 +107,10 @@ async function put(s, o, raw) {
 }
 // كل سجل يحمل حقول المزامنة المشتركة
 const rec = b => Object.assign({ id: uuid(), created_at: new Date().toISOString(), created_by: S.user?.id || null, device_id: S.device, synced_at: null }, b);
+// بصمات الرموز لا تُنسخ إلى سجل العمليات: يُكتفى بإشارة أن الرمز تغيّر
+const noPin = o => (o && typeof o === 'object' && 'pin' in o) ? { ...o, pin: '••••' } : o;
 async function audit(action, store, id, before, after) {
+  if (store === 'users') { before = noPin(before); after = noPin(after); }
   await put('audit_log', rec({ action, store, record_id: id, before: before ?? null, after: after ?? null }));
 }
 async function add(s, b, action) { const o = rec(b); await put(s, o); await audit(action || 'create', s, o.id, null, o); return o; }

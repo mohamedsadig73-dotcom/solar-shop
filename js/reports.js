@@ -97,16 +97,18 @@ function userForm(id) {
     <label>الاسم</label><input id="u_n" value="${esc(u?.name || '')}">
     <div class="f2"><div><label>الدور</label><select id="u_r"><option value="employee">موظف</option><option value="manager" ${u?.role === 'manager' ? 'selected' : ''}>مدير</option></select></div>
     <div><label>الفرع</label><select id="u_l"><option value="">كل الفروع (للمدير)</option>${locs().map(l => `<option value="${l.id}" ${u?.location_id === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div></div>
-    <label>${u ? 'رمز جديد (اتركه فارغاً لعدم التغيير)' : 'رمز الدخول'}</label><input id="u_p" type="password" inputmode="numeric">
+    <label>${u ? 'رمز جديد (اتركه فارغاً لعدم التغيير)' : 'رمز الدخول'}</label><input id="u_p" type="password" inputmode="numeric" autocomplete="new-password">
+    <p class="muted" style="margin:6px 4px 0">المدير ${PIN_MIN.manager} أرقام على الأقل، والموظف ${PIN_MIN.employee}. بلا أرقام متكررة أو متسلسلة.</p>
     ${u && u.id !== S.user.id ? `<label><input type="checkbox" id="u_a" style="width:auto" ${u.active === false ? '' : 'checked'}> نشط</label>` : ''}`,
   async () => {
     const n = v('u_n').trim(), role = v('u_r'), loc = v('u_l') || null, p = v('u_p');
     if (!n) return mErr('اكتب الاسم');
     if (role === 'employee' && !loc) return mErr('الموظف يجب أن يُربط بفرع');
-    if (!u && p.length < 4) return mErr('الرمز 4 أرقام على الأقل');
-    if (u && p && p.length < 4) return mErr('الرمز 4 أرقام على الأقل');
+    if (!u && !p) return mErr('اكتب رمز الدخول');
+    if (u && !p && role === 'manager' && u.role !== 'manager') return mErr(`عند الترقية إلى مدير اكتب رمزاً جديداً من ${PIN_MIN.manager} أرقام`);
+    if (p) { const pp = pinProblem(p, role); if (pp) return mErr(pp); }
     const data = { name: n, role, location_id: loc };
-    if (p) data.pin = await sha(p);
+    if (p) { data.pin = await hashPin(p); if (u) Lockout.clear(u.id); }
     if (u) {
       if (u.id === S.user.id && role !== 'manager') return mErr('لا يمكنك إزالة صلاحية المدير عن نفسك');
       if ($('#u_a')) data.active = $('#u_a').checked;

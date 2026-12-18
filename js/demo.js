@@ -25,7 +25,7 @@ async function seedDemo() {
   await put('meta', { id: 'shop', name: 'زهرة المدائن للطاقة الشمسية' });
   await put('meta', { ...settings(), name_en: 'ZAHRAT ALMADAEN SOLAR', phone: '0910011455 - 0116434302', address: 'بورتسودان - المنطقة الصناعية - جوار نادي المريخ', start_no: 74 });
   await put('meta', { id: 'demo', on: true });
-  const mgr = await A('users', { name: 'جدو', role: 'manager', location_id: null, pin: await sha('1234'), active: true }); S.user = mgr;
+  const mgr = await A('users', { name: 'جدو', role: 'manager', location_id: null, pin: await hashPin('246810'), active: true }); S.user = mgr;
   const LN = [['الفرع 1 - المنطقة الصناعية', 'branch'], ['الفرع 2 - السوق الكبير', 'branch'], ['الفرع 3 - ديم المدينة', 'branch'], ['المخزن', 'warehouse']];
   const L = [];
   for (let i = 0; i < LN.length; i++) {
@@ -35,7 +35,7 @@ async function seedDemo() {
   }
   const [L1, L2, L3, WH] = L;
   const emp = {};
-  for (const [n, l] of [['عمر', L1], ['ياسر', L2], ['مصطفى', L3]]) emp[l.id] = await A('users', { name: n, role: 'employee', location_id: l.id, pin: await sha('1111'), active: true });
+  for (const [n, l] of [['عمر', L1], ['ياسر', L2], ['مصطفى', L3]]) emp[l.id] = await A('users', { name: n, role: 'employee', location_id: l.id, pin: await hashPin('1111'), active: true });
   for (let i = 0; i < SEED_CATS.length; i++) await A('expense_categories', { name: SEED_CATS[i], order: i, active: true });
   for (let i = 0; i < SEED_ITEM_CATS.length; i++) await A('item_categories', { ...SEED_ITEM_CATS[i], order: i, active: true });
   for (let k = -30; k <= 0; k++) { at(day(k), 7); await A('exchange_rates', { date: day(k), rate: Math.round((2540 + (k + 30) * 3.6) / 5) * 5 }); }

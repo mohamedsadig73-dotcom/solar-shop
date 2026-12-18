@@ -210,8 +210,8 @@ async function cloudReset() {
   if (t !== 'مسح') return t && note('لم يُمسح شيء');
   try {
     const c = cloud(), epoch = new Date().toISOString();
-    await sb(`/rest/v1/records?shop_id=eq.${c.shop_id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-    await sb('/rest/v1/records?on_conflict=shop_id,store,id', { method: 'POST', body: JSON.stringify([{ shop_id: c.shop_id, store: 'meta', id: 'reset', data: { id: 'reset', epoch }, updated_at: epoch, device_id: S.device }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    // المسح يتم في الخادم، ويُؤرشف كل سجل قبل حذفه (يمكن استرجاعه من لوحة Supabase)
+    await rpc('reset_shop', { p_shop: c.shop_id, p_epoch: epoch });
     await wipeAll(true); await saveCloud({ epoch, cursor: 0 }); Sess.clear(); S.user = null; App.close();
     await pullAll(); renderSetup(); note('مُسحت بيانات المحل. ابدأ إعداد المحل الحقيقي.');
   } catch (e) { note('تعذّر المسح: ' + e.message); }
