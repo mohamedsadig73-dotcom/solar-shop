@@ -77,7 +77,7 @@ function vWarranty() {
   const openN = xs.filter(c => c.status === 'open' || c.status === 'sent');
   const age = d => Math.round((new Date(today()) - new Date(d)) / 864e5);
   return tiles([['مطالبات مفتوحة', openN.length, openN.length ? 'أقدمها منذ ' + Math.max(...openN.map(c => age(c.date))) + ' يوم' : '', openN.length ? 'neg' : ''],
-      ['قيمتها بالتكلفة', fmt(openN.reduce((s, c) => s + (c.cost_usd || 0) * c.qty, 0), 'USD')]])
+      ...(isMgr() ? [['قيمتها بالتكلفة', fmt(openN.reduce((s, c) => s + (c.cost_usd || 0) * c.qty, 0), 'USD')]] : [])])
     + (xs.length ? list(xs.map(c => { const it = byId('items', c.item_id), s = CLST[c.status];
       return cell({ icon: 'shield', tint: s[1], title: esc(itemName(it)), sub: `${esc(iso(c.no))} · ${esc(custName(c.customer_id))} · ${dayLabel(c.date)}`, end: s[0], endSub: c.supplier_id ? esc(supName(c.supplier_id)) : '',
         dim: c.status === 'replaced', onclick: `App.claimView('${c.id}')` }); }))

@@ -14,6 +14,7 @@ function supBalance(id) {
 const balText = b => [b.USD > 0.5 ? fmt(b.USD, 'USD') : '', b.SDG > 100 ? fmt(b.SDG, 'SDG') : ''].filter(Boolean).join(' + ') || 'لا شيء';
 
 function vPurchases() {
+  if (!isMgr()) return '';
   const sub = S.sub.po || (S.sub.po = 'orders');
   return seg('po', [['orders', 'طلبات الشراء'], ['suppliers', 'الموردون']]) + (sub === 'orders' ? vOrders() : vSuppliers());
 }
@@ -31,6 +32,7 @@ function vOrders() {
 
 /* ---------- طلب الشراء ---------- */
 function poForm() {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   if (!suppliers().length) { note('أضف المورد أولاً'); return supForm(); }
   if (!items().length) return note('أضف الأصناف أولاً');
   newLines('po'); S.poCur = 'USD';
@@ -49,6 +51,7 @@ function poForm() {
   const s0 = suppliers()[0]; S.poCur = s0.currency || 'USD'; $('#po_c').value = S.poCur; $('#lines').innerHTML = linesEditor();
 }
 function poWa(o) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const shop = byId('meta', 'shop')?.name || '', sup = byId('suppliers', o.supplier_id);
   const t = [`السلام عليكم ${sup?.name || ''}،`, `طلب من *${shop}* رقم ${o.no}:`, ''];
   for (const l of o.lines) t.push(`• ${itemTitle(byId('items', l.item_id)).replace(/[\u2068\u2069]/g, '')}: ${qn(l.uqty)} ${l.unit}${l.uprice ? ' × ' + fmt(l.uprice, o.currency) : ''}`);
@@ -58,6 +61,7 @@ function poWa(o) {
   return 'https://wa.me/' + ph + '?text=' + encodeURIComponent(t.join('\n'));
 }
 function poView(id) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const o = byId('purchase_orders', id), rem = poRemain(o);
   modal(o.no + ' · ' + supName(o.supplier_id), `
     <div class="muted" style="margin:0 4px">${o.date} · يُستلم في ${esc(locName(o.location_id))} · ${o.currency === 'USD' ? 'بالدولار' : 'بالجنيه'} · ${esc(userName(o.created_by))}</div>
@@ -77,6 +81,7 @@ function poView(id) {
       ${isMgr() && o.status === 'ordered' && !o.paid ? `<button class="btn bad" onclick="App.poCancel('${o.id}')">حذف الطلب</button>` : ''}</div>`);
 }
 function poReceive(id) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const o = byId('purchase_orders', id);
   modal('استلام ' + o.no + ' في ' + locName(o.location_id), `<p class="muted">اكتب الكمية التي وصلت فعلاً وسعر الوحدة المتفق عليه (${o.currency === 'USD' ? 'دولار' : 'جنيه'}).</p>
     ${o.lines.map((l, i) => { const it = byId('items', l.item_id); return `<div class="line"><div>${esc(itemTitle(it))}</div>
@@ -117,6 +122,7 @@ function poReceive(id) {
   }, 'تأكيد الاستلام');
 }
 function poPay(id) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const o = byId('purchase_orders', id), rem = poRemain(o), r = rateFor(today());
   const opts = D('cash_accounts').filter(a => a.active !== false);
   const def = opts.find(a => a.location_id === S.loc && a.currency === o.currency) || opts[0];
@@ -148,6 +154,7 @@ function ppCalc() {
   $('#pp_x').textContent = m > 0 && a.currency !== o.currency && rr > 0 ? 'يُخصم من حساب المورد: ' + fmt(a.currency === 'SDG' ? m / rr : m * rr, o.currency) : '';
 }
 async function poCancel(id) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const o = byId('purchase_orders', id); if (o.status !== 'ordered' || o.paid) return;
   if (!(await ask('حذف طلب الشراء ' + o.no + '؟'))) return;
   await upd('purchase_orders', o, { status: 'cancelled' }, 'cancel'); App.close(); render();
@@ -155,6 +162,7 @@ async function poCancel(id) {
 
 /* ---------- الموردون ---------- */
 function vSuppliers() {
+  if (!isMgr()) return '';
   return `<div class="toolbar"><button class="btn pri" onclick="App.supForm()">${icon('plus')} مورد</button></div>`
     + (suppliers().length ? list(suppliers().map(s => { const b = supBalance(s.id), owed = balText(b) !== 'لا شيء';
       return cell({ letter: s.name.trim()[0], tint: s.kind === 'import' ? 'var(--indigo)' : 'var(--teal)', title: esc(s.name),
@@ -163,6 +171,7 @@ function vSuppliers() {
       : emptyState('لا يوجد موردون', 'store'));
 }
 function supForm(id) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const s = id ? byId('suppliers', id) : null;
   modal(s ? 'تعديل مورد' : 'مورد جديد', `<label>الاسم</label><input id="su_n" value="${esc(s?.name || '')}" placeholder="مثلاً: وكيل جينكو - الخرطوم">
     <div class="f2"><div><label>الهاتف (واتساب)</label><input id="su_p" inputmode="tel" style="direction:ltr" value="${esc(s?.phone || '')}"></div>
@@ -177,6 +186,7 @@ function supForm(id) {
   });
 }
 function supView(id) {
+  if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const s = byId('suppliers', id), os = D('purchase_orders').filter(o => o.supplier_id === id && o.status !== 'cancelled').sort((a, b) => a.created_at < b.created_at ? 1 : -1);
   modal(s.name, `<div class="muted">${s.phone ? esc(iso(s.phone)) + ' · ' : ''}${s.kind === 'import' ? 'استيراد' : 'محلي'}</div>
     <div class="stat" style="margin:10px 0"><div class="k">المستحق للمورد</div><div class="v">${balText(supBalance(id))}</div></div>

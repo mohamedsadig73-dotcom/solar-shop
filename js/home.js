@@ -43,7 +43,7 @@ function vHome() {
 }
 function incomingBanner(L) {
   const t = D('stock_transfers').filter(x => x.status === 'sent' && x.to_id === L);
-  const po = D('purchase_orders').filter(o => o.status === 'ordered' && o.location_id === L).length;
+  const po = isMgr() ? D('purchase_orders').filter(o => o.status === 'ordered' && o.location_id === L).length : 0;
   return (po ? `<div class="banner"><div class="sp">${po} طلب شراء بانتظار الاستلام. <a href="#" onclick="S.sub.stock='purchases';App.go('stock');return false">عرض</a></div></div>` : '') +
     (t.length ? `<div class="banner"><div class="sp">${t.length} تحويل بضاعة في الطريق إليك. <a href="#" onclick="S.sub.stock='transfers';App.go('stock');return false">استلمها الآن</a></div></div>` : '');
 }

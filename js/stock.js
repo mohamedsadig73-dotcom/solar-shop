@@ -81,8 +81,9 @@ function vStock() {
   const L = S.loc;
   const incoming = D('stock_transfers').filter(t => t.status === 'sent' && t.to_id === L).length;
   const waiting = D('purchase_orders').filter(o => o.status === 'ordered' && o.location_id === L).length;
+  if (!isMgr() && S.sub.stock === 'purchases') S.sub.stock = 'items';
   const sub = S.sub.stock || (S.sub.stock = 'items');
-  return head('المخزون') + seg('stock', [['items', 'الأصناف'], ['purchases', 'المشتريات', waiting || ''], ['transfers', 'التحويل', incoming || ''], ['counts', 'الجرد'], ['moves', 'الحركات']])
+  return head('المخزون') + seg('stock', [['items', 'الأصناف'], ...(isMgr() ? [['purchases', 'المشتريات', waiting || '']] : []), ['transfers', 'التحويل', incoming || ''], ['counts', 'الجرد'], ['moves', 'الحركات']])
     + { items: vItems, purchases: vPurchases, transfers: vTransfers, counts: vCounts, moves: vStockMoves }[sub]();
 }
 function vItems() {
@@ -314,12 +315,12 @@ function openShorts(L) { return D('stock_transfers').filter(t => t.shortage && t
 function shortCard(t) {
   const val = shortValue(t), open = t.short_status === 'open';
   return `<div class="banner ${open ? 'bad' : ''}"><div class="sp"><b>${open ? 'نقص لم يُسوَّ بعد' : 'تمت تسوية النقص: ' + SHRES[t.short_res?.kind]}</b><br>
-      سبب النقص حسب المستلم: ${esc(t.recv_note || '—')}${val ? `<br>قيمته بالتكلفة: ${fmt(val, 'USD')}` : ''}
+      سبب النقص حسب المستلم: ${esc(t.recv_note || '—')}${val && isMgr() ? `<br>قيمته بالتكلفة: ${fmt(val, 'USD')}` : ''}
       ${!open && t.short_res ? `<br>${esc(userName(t.short_res.by))} · ${String(t.short_res.at).slice(0, 10)}${t.short_res.note ? ' · ' + esc(t.short_res.note) : ''}` : ''}</div></div>
     ${open && isMgr() ? `${sect('تسوية النقص')}<p class="muted">الكمية الناقصة خرجت من ${esc(locName(t.from_id))} ولم تدخل ${esc(locName(t.to_id))}، فهي الآن خارج أي رصيد حتى تقرر مصيرها.</p>
       ${list([cell({ icon: 'check', tint: 'var(--green)', title: 'وُجدت البضاعة', sub: 'تُضاف إلى رصيد ' + esc(locName(t.to_id)), onclick: `App.shortRes('${t.id}','found')` }),
         cell({ icon: 'undo', tint: 'var(--blue)', title: 'رجعت إلى المُرسِل', sub: 'تُعاد إلى رصيد ' + esc(locName(t.from_id)), onclick: `App.shortRes('${t.id}','back')` }),
-        cell({ icon: 'alert', tint: 'var(--red)', title: 'شطب كفاقد', sub: 'تُسجَّل خسارة' + (val ? ' بقيمة ' + fmt(val, 'USD') : '') + ' في التقارير', onclick: `App.shortRes('${t.id}','loss')` })])}` : ''}`;
+        cell({ icon: 'alert', tint: 'var(--red)', title: 'شطب كفاقد', sub: 'تُسجَّل خسارة' + (val && isMgr() ? ' بقيمة ' + fmt(val, 'USD') : '') + ' في التقارير', onclick: `App.shortRes('${t.id}','loss')` })])}` : ''}`;
 }
 async function shortRes(id, kind) {
   const t = byId('stock_transfers', id); if (!isMgr() || t.short_status !== 'open') return;
