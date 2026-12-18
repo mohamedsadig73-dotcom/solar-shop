@@ -62,7 +62,7 @@ function renderLogin() {
     </div>
     <div class="err center" id="lerr"></div>
     <button class="btn pri" id="l_btn" style="width:100%;min-height:50px;font-size:16px" onclick="App.login()">دخول</button>
-    ${byId('meta', 'demo') ? '<p class="muted center" style="margin-top:16px">بيانات تجريبية: المدير جدو برمز 246810، والموظفون برمز 1111</p>' : ''}</div>`;
+    ${byId('meta', 'demo') ? `<p class="muted center" style="margin-top:16px">بيانات تجريبية: المدير جدو برمز ${byId('meta', 'demo').mgr_pin || '1234'}، والموظفون برمز ${byId('meta', 'demo').emp_pin || '1111'}</p>` : ''}</div>`;
   setTimeout(() => $('#l_p')?.focus(), 50);
 }
 let LOGIN_BUSY = false;
@@ -73,6 +73,8 @@ async function doLogin() {
   const pin = v('l_p');
   if (!u || u.active === false) return err('هذا المستخدم غير متاح');
   if (!pin) return err('اكتب رمز الدخول');
+  // البيانات التجريبية لا تُقفل: الهدف التجربة، ورموزها معروضة على الشاشة
+  if (byId('meta', 'demo')) Lockout.clear(u.id);
   const w = Lockout.wait(u.id);
   if (w) return err(`محاولات خاطئة كثيرة. حاول بعد ${mins(w)}`);
   LOGIN_BUSY = true;

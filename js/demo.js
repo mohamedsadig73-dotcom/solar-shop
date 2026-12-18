@@ -24,7 +24,7 @@ async function seedDemo() {
   const d0 = day(-30); at(d0, 7);
   await put('meta', { id: 'shop', name: 'زهرة المدائن للطاقة الشمسية' });
   await put('meta', { ...settings(), name_en: 'ZAHRAT ALMADAEN SOLAR', phone: '0910011455 - 0116434302', address: 'بورتسودان - المنطقة الصناعية - جوار نادي المريخ', start_no: 74 });
-  await put('meta', { id: 'demo', on: true });
+  await put('meta', { id: 'demo', on: true, mgr_pin: '246810', emp_pin: '1111' });
   const mgr = await A('users', { name: 'جدو', role: 'manager', location_id: null, pin: await hashPin('246810'), active: true }); S.user = mgr;
   const LN = [['الفرع 1 - المنطقة الصناعية', 'branch'], ['الفرع 2 - السوق الكبير', 'branch'], ['الفرع 3 - ديم المدينة', 'branch'], ['المخزن', 'warehouse']];
   const L = [];
