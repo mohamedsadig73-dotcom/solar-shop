@@ -78,7 +78,7 @@ async function pullAll() {
       if (!STORES.includes(r.store) || (r.store === 'meta' && SYNC_SKIP.has(r.id))) continue;
       if (r.store === 'meta' && r.id === 'reset' && r.data.epoch && r.data.epoch !== cloud().epoch) {
         // المدير صفّر بيانات المحل (بدء التشغيل الفعلي): يُمسح هذا الجهاز ويُعاد السحب من البداية
-        await wipeAll(true); await saveCloud({ epoch: r.data.epoch, cursor: 0 }); S.user = null; CS.reset = true;
+        await wipeAll(true); await saveCloud({ epoch: r.data.epoch, cursor: 0 }); Sess.clear(); S.user = null; CS.reset = true;
         return pullAll();
       }
       const loc = byId(r.store, r.id);
@@ -103,6 +103,7 @@ async function syncNow(manual) {
     CS.status = 'ok'; CS.err = '';
     if (CS.reset) { CS.reset = false; App.close(); D('users').length ? renderLogin() : renderWaiting(); note('صفّر المدير بيانات المحل لبدء التشغيل الفعلي'); }
     else if (!S.user && CS.waiting && D('users').length) { CS.waiting = false; renderLogin(); }
+    else if (pulled && S.user && !(await Sess.verify())) { /* أُوقف المستخدم أو تغيّر رمزه من جهاز المدير */ }
     else if (pulled && S.user && $('#modal').classList.contains('hidden')) render();
     if (manual) note(`تمت المزامنة · أُرسل ${pushed} · وصل ${pulled}`);
   } catch (e) {
@@ -211,7 +212,7 @@ async function cloudReset() {
     const c = cloud(), epoch = new Date().toISOString();
     await sb(`/rest/v1/records?shop_id=eq.${c.shop_id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
     await sb('/rest/v1/records?on_conflict=shop_id,store,id', { method: 'POST', body: JSON.stringify([{ shop_id: c.shop_id, store: 'meta', id: 'reset', data: { id: 'reset', epoch }, updated_at: epoch, device_id: S.device }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-    await wipeAll(true); await saveCloud({ epoch, cursor: 0 }); S.user = null; App.close();
+    await wipeAll(true); await saveCloud({ epoch, cursor: 0 }); Sess.clear(); S.user = null; App.close();
     await pullAll(); renderSetup(); note('مُسحت بيانات المحل. ابدأ إعداد المحل الحقيقي.');
   } catch (e) { note('تعذّر المسح: ' + e.message); }
 }

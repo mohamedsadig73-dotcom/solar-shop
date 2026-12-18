@@ -111,6 +111,7 @@ function userForm(id) {
       if (u.id === S.user.id && role !== 'manager') return mErr('لا يمكنك إزالة صلاحية المدير عن نفسك');
       if ($('#u_a')) data.active = $('#u_a').checked;
       await upd('users', u, data);
+      if (u.id === S.user.id && data.pin) await Sess.rekey(u);   // المدير غيّر رمزه بنفسه: تبقى جلسته
     } else await add('users', { ...data, active: true });
     return true;
   });
@@ -146,7 +147,7 @@ async function importData(inp) {
     if (!(await ask('سيتم استبدال كل البيانات الحالية على هذا الجهاز بالنسخة المستوردة. متابعة؟'))) return;
     for (const s of STORES) { if (!S.mem) await idbClear(s); S.d[s] = []; for (const o of (j.data[s] || [])) await put(s, o); }
     S.d.meta = D('meta'); if (!byId('meta', 'device')) await put('meta', { id: 'device', value: S.device });
-    note('تم الاستيراد. سجّل الدخول من جديد.'); S.user = null; renderLogin();
+    note('تم الاستيراد. سجّل الدخول من جديد.'); Sess.clear(); S.user = null; renderLogin();
   } catch (e) { note('الملف غير صالح'); }
 }
 

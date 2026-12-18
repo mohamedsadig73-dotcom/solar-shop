@@ -1,6 +1,6 @@
 /* ============ المكونات بأسلوب iOS ============ */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
 body{margin:0;background:var(--bg);color:var(--label);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -230,3 +230,12 @@ nav.tabbar .brand{font-family:'Readex Pro','IBM Plex Sans Arabic',sans-serif}
 .pill.sync{display:inline-flex;align-items:center;gap:4px;border:0;cursor:pointer;font:inherit;font-size:12.5px}
 .pill.sync .ic{width:15px;height:15px;stroke-width:2}
 .pill.sync.ok{color:var(--green)}
+
+/* السحب للتحديث: مؤشر بأسلوب iOS بدل إعادة تحميل المتصفح */
+body{overscroll-behavior-y:none}
+.ptr{position:fixed;top:calc(env(safe-area-inset-top) + 4px);left:50%;z-index:15;width:38px;height:38px;border-radius:50%;background:var(--bg2);box-shadow:0 2px 12px rgba(0,0,0,.14);display:grid;place-items:center;opacity:0;transform:translate(-50%,-48px);pointer-events:none}
+.ptr svg{width:20px;height:20px;fill:none;stroke:var(--label2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ptr.ready svg,.ptr.busy svg{stroke:var(--blue)}
+.ptr.busy svg{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ptr.busy svg{animation-duration:2s}}

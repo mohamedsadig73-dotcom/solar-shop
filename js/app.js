@@ -69,7 +69,9 @@ async function doLogin() {
   if (!u || u.pin !== await sha(v('l_p'))) { $('#lerr').textContent = 'الرمز غير صحيح'; return; }
   S.user = u;
   S.loc = u.location_id || locs()[0]?.id;
-  S.view = 'home'; render();
+  S.view = 'home'; S.sub = {};
+  await Sess.start(u);
+  render();
 }
 
 /* ===================== الإطار ===================== */
@@ -91,6 +93,7 @@ function render() {
   const banner = S.mem ? `<div class="banner bad">التخزين المحلي غير متاح في هذا المتصفح. البيانات لن تُحفظ بعد إغلاق الصفحة.</div>` : '';
   const nav = `<nav class="tabbar"><div class="brand"><i class="bmk">${brandMarkHTML('color')}</i>${esc(brandParts().name)}</div>${NAV.filter(n => n[0] !== 'settings' || isMgr()).map(n => `<button class="${S.view === n[0] ? 'on' : ''}" onclick="App.go('${n[0]}')">${icon(n[1])}${n[2]}</button>`).join('')}</nav>`;
   $('#app').innerHTML = top + `<main>${banner}${VIEWS[S.view]()}</main>` + nav;
+  Sess.save();
 }
 function meSheet() {
   const u = S.user;
@@ -128,13 +131,13 @@ window.App = {
   async demo(confirmFirst) {
     if (confirmFirst && !(await ask('سيتم مسح كل البيانات الحالية واستبدالها ببيانات تجريبية. متابعة؟'))) return;
     $('#app').innerHTML = `<div class="login center"><div class="logo bmk">${markSVG('color')}</div><h2>جارٍ إنشاء بيانات شهر كامل…</h2><p class="muted">ثوانٍ قليلة</p></div>`;
-    try { await seedDemo(); render(); note('تم تحميل البيانات التجريبية'); } catch (e) { $('#app').innerHTML = '<div class="login card"><div class="err">تعذّر إنشاء البيانات: ' + esc(e.message) + '</div></div>'; }
+    try { await seedDemo(); await Sess.start(S.user); render(); note('تم تحميل البيانات التجريبية'); } catch (e) { $('#app').innerHTML = '<div class="login card"><div class="err">تعذّر إنشاء البيانات: ' + esc(e.message) + '</div></div>'; }
   },
   async wipe() {
     if (!(await ask('سيتم مسح كل البيانات على هذا الجهاز نهائياً، وتبدأ من شاشة الإعداد. متابعة؟'))) return;
-    await wipeAll(); S.user = null; S.sub = {}; S.f = {}; renderSetup();
+    await wipeAll(); Sess.clear(); S.user = null; S.sub = {}; S.f = {}; renderSetup();
   },
-  logout() { S.user = null; renderLogin(); },
+  logout() { Sess.clear(); S.user = null; renderLogin(); },
   go(x) { if (MONEY.includes(x)) { S.sub.money = x; x = 'money'; } S.view = x; render(); window.scrollTo(0, 0); },
   sub(k, x) { S.sub[k] = x; render(); },
   iFilter(k, val) { S.f.items[k] = val; if (k === 'q') $('#ilist').innerHTML = itemList(); else render(); },
@@ -235,6 +238,8 @@ try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || loc
   if (!dev) { dev = { id: 'device', value: uuid() }; await put('meta', dev); }
   S.device = dev.value;
   if (D('users').length && !D('item_categories').length) await seedItemCats();
-  if (!D('users').length) (cloudOn() ? renderWaiting() : renderSetup()); else renderLogin();
+  if (!D('users').length) { Sess.clear(); cloudOn() ? renderWaiting() : renderSetup(); }
+  else if (await Sess.restore()) render();   // العودة للجلسة والشاشة نفسها بعد إعادة التحميل
+  else renderLogin();
   startSync();
 })();
