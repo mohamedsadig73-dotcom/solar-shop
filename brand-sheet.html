@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="css/fonts.css"><link rel="stylesheet" href="css/invoice.css">
+<style>body{margin:0;font-family:'IBM Plex Sans Arabic',sans-serif;background:#fff;color:#16202B}.w{width:1400px;padding:56px;box-sizing:border-box}
+h1{font:700 30px 'Readex Pro';color:#0E2A47;margin:0 0 6px}p.d{color:#64707D;margin:0 0 36px;font-size:16px}
+.row{display:flex;gap:22px;margin-bottom:26px}.t{flex:1;border-radius:20px;padding:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:150px}
+.t small{font-size:13px;color:#64707D}.nv{background:#0E2A47}.nv small{color:#FFC94D}.tn{background:#F5F7FA}.gt{background:#FFF6E0}
+.lockup .lk-mark{width:76px;height:76px}.lockup .lk-name{font-size:34px}.lockup .lk-tag{font-size:17px}.lockup .lk-en{font-size:10px}
+.m{display:flex;align-items:flex-end;gap:30px}.sw{display:flex;gap:16px}.sw div{width:200px}.sw i{display:block;height:72px;border-radius:12px;border:1px solid #E3E8EE}.sw b{display:block;direction:ltr;text-align:right;font:600 13px Inter,sans-serif;margin-top:6px}.sw span{font-size:12px;color:#64707D}
+.st{display:flex;flex-direction:column;align-items:center;gap:6px}.st .n{font:700 30px 'Readex Pro';color:#0E2A47;white-space:nowrap}.st .g{font:500 15px 'Readex Pro';color:#D98E06}
+.app{width:120px;height:120px;border-radius:27px;background:#0E2A47;display:grid;place-items:center}</style></head><body><div class="w" id="w">
+<h1>نظام الشعار — زهرة المدائن للطاقة الشمسية</h1><p class="d">زهرة شمسية بثماني بتلات (أشعة الشمس) وقلبها لوح طاقة شمسية: الاسم والنشاط في رمز واحد، واضح من 16px حتى اللافتة.</p>
+<div class="row"><div class="t tn"><div id="l1"></div><small>الأساسي — على خلفية فاتحة</small></div><div class="t nv"><div id="l2"></div><small>المعكوس — لافتة المحل، الواجهة، السيارة</small></div></div>
+<div class="row"><div class="t gt"><div class="m"><div id="mk" style="width:120px"></div><div id="mm" style="width:120px"></div><div class="app" id="ai"></div><div class="st"><div id="ms" style="width:96px"></div><div class="n">زهرة المدائن</div><div class="g">للطاقة الشمسية</div></div></div><small>الرمز · أحادي اللون (أختام وطباعة أبيض وأسود) · أيقونة التطبيق · النسخة العمودية</small></div>
+<div class="t tn"><div class="m" id="sz"></div><small>اختبار الأحجام الصغيرة 16 · 24 · 32 · 48</small></div></div>
+<div class="sw" id="sw"></div></div>
+<script>
+const BRAND={navy:'#0E2A47',navy2:'#1C3F66',gold:'#F4A51C',gold2:'#FFC94D'};
+function markSVG(v){const c={color:[BRAND.gold,BRAND.gold2,BRAND.navy,'#fff'],mono:[BRAND.navy,BRAND.navy2,BRAND.navy,'#fff'],reversed:[BRAND.gold,BRAND.gold2,'#fff',BRAND.navy]}[v];const p=Array.from({length:8},(_,k)=>`<path d="M60 3C68 17 69 31 60 43C51 31 52 17 60 3Z" fill="${k%2?c[1]:c[0]}" transform="rotate(${k*45} 60 60)"/>`).join('');return `<svg viewBox="0 0 120 120" style="width:100%;display:block">${p}<circle cx="60" cy="60" r="18" fill="${c[2]}"/><rect x="51" y="51" width="18" height="18" rx="2.5" fill="none" stroke="${c[3]}" stroke-width="2.2"/><path d="M60 51V69M51 60H69" stroke="${c[3]}" stroke-width="2.2"/></svg>`}
+const lk=v=>`<div class="lockup ${v}"><div class="lk-mark">${markSVG(v)}</div><div class="lk-words"><div class="lk-name">زهرة المدائن</div><div class="lk-tag">للطاقة الشمسية</div><div class="lk-en">ZAHRAT ALMADAEN SOLAR</div></div></div>`;
+l1.innerHTML=lk('color');l2.innerHTML=lk('reversed');mk.innerHTML=markSVG('color');mm.innerHTML=markSVG('mono');ai.innerHTML=`<div style="width:86px">${markSVG('reversed')}</div>`;ms.innerHTML=markSVG('color');
+sz.innerHTML=[16,24,32,48].map(s=>`<div style="width:${s}px">${markSVG('color')}</div>`).join('');
+sw.innerHTML=[['#0E2A47','كحلي الثقة — العناوين'],['#F4A51C','ذهبي الشمس — اللمسة المميزة'],['#FFC94D','ذهبي فاتح — البتلات'],['#FFF6E0','كريمي — المبلغ كتابةً'],['#F5F7FA','رمادي فاتح — الخلفيات'],['#16202B','حبر — نص الفاتورة']].map(([h,d])=>`<div><i style="background:${h}"></i><b>${h}</b><span>${d}</span></div>`).join('');
+</script></body></html>

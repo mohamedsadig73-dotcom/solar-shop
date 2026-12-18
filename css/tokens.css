@@ -1,0 +1,56 @@
+/* ============ رموز التصميم: ألوان iOS للوضعين الفاتح والداكن ============ */
+:root {
+  color-scheme: light;
+  --bg: #F2F2F7;            /* خلفية مجمّعة */
+  --bg2: #FFFFFF;           /* سطح البطاقات */
+  --bg3: #F2F2F7;           /* سطح داخل البطاقة */
+  --fill: rgba(118,118,128,.12);
+  --fill2: rgba(118,118,128,.20);
+  --label: #000000;
+  --label2: rgba(60,60,67,.62);
+  --label3: rgba(60,60,67,.32);
+  --sep: rgba(60,60,67,.18);
+  --blue: #007AFF; --blue-t: rgba(0,122,255,.12);
+  --green: #34C759; --green-t: rgba(52,199,89,.14); --green-ink: #248A3D;
+  --red: #FF3B30; --red-t: rgba(255,59,48,.12); --red-ink: #D70015;
+  --orange: #FF9500; --orange-t: rgba(255,149,0,.15); --orange-ink: #C93400;
+  --indigo: #5856D6; --indigo-t: rgba(88,86,214,.13);
+  --teal: #30B0C7;
+  --bar: rgba(249,249,249,.86);
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 2px 10px rgba(0,0,0,.04);
+  --sheet-shadow: 0 -8px 40px rgba(0,0,0,.18);
+  --r: 14px; --r-sm: 10px;
+  --font: "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "SF Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    color-scheme: dark;
+    --bg: #000000; --bg2: #1C1C1E; --bg3: #2C2C2E;
+    --fill: rgba(118,118,128,.24); --fill2: rgba(118,118,128,.36);
+    --label: #FFFFFF; --label2: rgba(235,235,245,.62); --label3: rgba(235,235,245,.3);
+    --sep: rgba(84,84,88,.6);
+    --blue: #0A84FF; --blue-t: rgba(10,132,255,.2);
+    --green: #30D158; --green-t: rgba(48,209,88,.18); --green-ink: #30D158;
+    --red: #FF453A; --red-t: rgba(255,69,58,.18); --red-ink: #FF6961;
+    --orange: #FF9F0A; --orange-t: rgba(255,159,10,.18); --orange-ink: #FFB340;
+    --indigo: #5E5CE6; --indigo-t: rgba(94,92,230,.22);
+    --bar: rgba(22,22,24,.82);
+    --shadow: none; --sheet-shadow: 0 -8px 40px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #000000; --bg2: #1C1C1E; --bg3: #2C2C2E;
+  --fill: rgba(118,118,128,.24); --fill2: rgba(118,118,128,.36);
+  --label: #FFFFFF; --label2: rgba(235,235,245,.62); --label3: rgba(235,235,245,.3);
+  --sep: rgba(84,84,88,.6);
+  --blue: #0A84FF; --blue-t: rgba(10,132,255,.2);
+  --green: #30D158; --green-t: rgba(48,209,88,.18); --green-ink: #30D158;
+  --red: #FF453A; --red-t: rgba(255,69,58,.18); --red-ink: #FF6961;
+  --orange: #FF9F0A; --orange-t: rgba(255,159,10,.18); --orange-ink: #FFB340;
+  --indigo: #5E5CE6; --indigo-t: rgba(94,92,230,.22);
+  --bar: rgba(22,22,24,.82);
+  --shadow: none; --sheet-shadow: 0 -8px 40px rgba(0,0,0,.6);
+}
+/* أسماء قديمة تُستخدم داخل الشاشات، موجّهة للرموز الجديدة */
+:root { --ink: var(--label); --mute: var(--label2); --line: var(--sep); --navy: var(--blue); --ok: var(--green-ink); --bad: var(--red); --warn: var(--orange); --amber: var(--blue); --card: var(--bg2); }
