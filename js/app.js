@@ -62,7 +62,7 @@ function renderLogin() {
     </div>
     <div class="err center" id="lerr"></div>
     <button class="btn pri" id="l_btn" style="width:100%;min-height:50px;font-size:16px" onclick="App.login()">دخول</button>
-    ${byId('meta', 'demo') ? `<p class="muted center" style="margin-top:16px">بيانات تجريبية: المدير جدو برمز ${byId('meta', 'demo').mgr_pin || '1234'}، والموظفون برمز ${byId('meta', 'demo').emp_pin || '1111'}</p>` : ''}</div>`;
+    ${demoHint()}</div>`;
   setTimeout(() => $('#l_p')?.focus(), 50);
 }
 let LOGIN_BUSY = false;
@@ -102,6 +102,34 @@ async function doLogin() {
   }
 }
 // شاشة إلزامية لتحديث رمز المدير الضعيف (لا يمكن تجاوزها إلا بتسجيل الخروج)
+/* ---------- رموز البيانات التجريبية (تُعرض على شاشة الدخول للتجربة فقط) ---------- */
+// في وضع التجربة يُحفظ كل رمز يغيّره المستخدم ليظهر في التلميح؛ بيانات المحل الحقيقية لا تُحفظ رموزها أبداً
+async function demoPinNote(uid, pin) {
+  const m = byId('meta', 'demo'); if (!m || !pin) return;
+  await put('meta', { ...m, pins: { ...(m.pins || {}), [uid]: pin } });
+}
+function demoPinOf(u) {
+  const m = byId('meta', 'demo'); if (!m) return null;
+  if (m.pins?.[u.id]) return m.pins[u.id];
+  if (u.role === 'manager') return m.mgr_pin || (pinIsLegacy(u.pin) ? '1234' : null);
+  return m.emp_pin || '1111';
+}
+function demoHint() {
+  if (!byId('meta', 'demo')) return '';
+  const us = D('users').filter(u => u.active !== false).sort((a, b) => (a.role === 'manager' ? 0 : 1) - (b.role === 'manager' ? 0 : 1));
+  const mgr = us.find(u => u.role === 'manager'), mp = mgr && demoPinOf(mgr);
+  const emps = us.filter(u => u.role !== 'manager'), ep = [...new Set(emps.map(demoPinOf))];
+  return `<div class="card center" style="margin-top:16px;font-size:14px"><b>بيانات تجريبية</b><br>
+    ${mgr ? `المدير ${esc(mgr.name)}: ${mp ? `<b class="ltr" style="direction:ltr;unicode-bidi:isolate">${esc(mp)}</b>` : 'الرمز الجديد الذي اخترته عند تحديث رمز المدير'}` : ''}
+    ${emps.length ? `<br>الموظفون: <b style="direction:ltr;unicode-bidi:isolate">${ep.length === 1 ? esc(ep[0]) : emps.map(u => esc(u.name) + ' ' + esc(demoPinOf(u))).join('، ')}</b>` : ''}
+    ${mgr && !mp ? `<br><button class="btn" style="margin-top:8px" onclick="App.demoPinReset()">نسيته؟ أعد رمز المدير إلى 246810</button>` : ''}</div>`;
+}
+async function demoPinReset() {
+  if (!byId('meta', 'demo')) return;
+  const mgr = D('users').find(u => u.role === 'manager' && u.active !== false); if (!mgr) return;
+  await upd('users', mgr, { pin: await hashPin('246810') }, 'demo_pin_reset'); Lockout.clear(mgr.id);
+  await demoPinNote(mgr.id, '246810'); renderLogin(); note('رمز المدير التجريبي الآن 246810');
+}
 function renderPinUpgrade(u) {
   $('#app').innerHTML = `<div class="login">
     <div class="logo bmk">${markSVG('color')}</div><h2 class="center" style="margin-bottom:4px">حدّث رمز المدير</h2>
@@ -120,6 +148,7 @@ async function doPinUpgrade() {
   if (a !== b) return err('الرمزان غير متطابقين');
   $('#pu_btn').disabled = true;
   await upd('users', S.user, { pin: await hashPin(a) }, 'pin_change');
+  await demoPinNote(S.user.id, a);
   S.user = byId('users', S.user.id);
   await Sess.start(S.user);
   render(); note('تم تحديث رمز المدير');
@@ -165,7 +194,7 @@ window.App = {
   setup: doSetup, login: doLogin, pinUpgrade: doPinUpgrade, me: meSheet,
   range(k, p) { [S.f[k].from, S.f[k].to] = rangeOf(p); render(); }, rangeCustom,
   sset: settingsSheet, transferView, expenseView,
-  xlTemplate, xlRead, xlApply, bulkPriceForm,
+  xlTemplate, xlRead, xlApply, demoPinReset, bulkPriceForm,
   bpSet(k, x) { S.bp[k] = x; if (k === 'cat') { S.bp.brand = ''; $('#bp_b').innerHTML = bpBrands(); } $('#bp_prev').innerHTML = bpPreview(); },
   engForm, engView, engPay,
   sEng(x) { if (x === '__new') return engQuickAdd(); S.sale.engineer_id = x; refreshSale(); },

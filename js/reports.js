@@ -113,8 +113,9 @@ function userForm(id) {
       if (u.id === S.user.id && role !== 'manager') return mErr('لا يمكنك إزالة صلاحية المدير عن نفسك');
       if ($('#u_a')) data.active = $('#u_a').checked;
       await upd('users', u, data);
+      if (p) await demoPinNote(u.id, p);
       if (u.id === S.user.id && data.pin) await Sess.rekey(u);   // المدير غيّر رمزه بنفسه: تبقى جلسته
-    } else await add('users', { ...data, active: true });
+    } else { const nu = await add('users', { ...data, active: true }); await demoPinNote(nu.id, p); }
     return true;
   });
 }
