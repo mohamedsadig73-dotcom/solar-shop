@@ -62,7 +62,7 @@ async function bulkApply() {
 }
 // آخر أسعار الصرف المسجّلة (قد تتغيّر أكثر من مرة في اليوم)
 function rateHistoryHTML() {
-  const xs = D('exchange_rates').slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1).slice(0, 8);
+  const k = r => r.date + '|' + (r.updated_at || r.created_at), xs = D('exchange_rates').slice().sort((a, b) => k(a) < k(b) ? 1 : -1).slice(0, 8);
   return xs.length ? sect('آخر أسعار الصرف') + list(xs.map((r, i) => { const prev = xs[i + 1], d = prev ? r.rate - prev.rate : 0;
     return cell({ icon: 'dollar', tint: 'var(--green)', title: fmt(r.rate, 'SDG'), sub: `${dayLabel(r.date)} ${r.created_at ? loc_(r.created_at)[1] : ''} · ${esc(userName(r.created_by) || '')}`, end: d ? iso((d > 0 ? '+' : '') + n0(d)) : '', endCls: d > 0 ? 'neg' : 'pos' }); })) : '';
 }

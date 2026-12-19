@@ -17,7 +17,7 @@ async function seedDemo() {
   let ts = '', hr = 8;
   const at = (d, h) => { hr = h; ts = d + 'T' + pad(h) + ':' + pad(ri(0, 59)) + ':' + pad(ri(0, 59)) + '.000Z'; };
   const tick = () => { const [d, t] = ts.split('T'); let [h, m] = t.split(':').map(Number); m += ri(3, 25); if (m > 59) { h = Math.min(h + 1, 21); m -= 60; } ts = d + 'T' + pad(h) + ':' + pad(m) + ':' + pad(ri(0, 59)) + '.000Z'; };
-  const A = async (st, b) => { tick(); const o = rec(b); o.created_at = ts; await put(st, o); return o; };
+  const A = async (st, b) => { tick(); const o = rec(b); const now = new Date().toISOString(); o.created_at = ts > now ? now : ts; await put(st, o); return o; };
   const mv = b => A('cash_moves', b), sm = b => A('stock_moves', b);
 
   /* --- المحل والإعدادات --- */

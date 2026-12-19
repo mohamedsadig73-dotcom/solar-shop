@@ -140,7 +140,7 @@ const cats = () => D('expense_categories').filter(c => c.active !== false).sort(
 
 function rateFor(date) {
   const r = D('exchange_rates').filter(x => x.date <= date)
-    .sort((a, b) => a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.created_at < b.created_at ? 1 : -1))[0];
+    .sort((a, b) => a.date !== b.date ? (a.date < b.date ? 1 : -1) : ((a.updated_at || a.created_at) < (b.updated_at || b.created_at) ? 1 : -1))[0];
   return r || null;
 }
 const todayRate = () => { const r = rateFor(today()); return r && r.date === today() ? r : null; };

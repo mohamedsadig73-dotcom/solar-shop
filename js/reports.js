@@ -48,11 +48,11 @@ function vSettings() {
       row('audit', 'history', '#8E8E93', 'سجل العمليات', D('audit_log').length), row('demo', 'flask', 'var(--indigo)', 'البيانات التجريبية والمسح', byId('meta', 'demo') ? 'تجريبي' : '')]);
 }
 function settingsSheet(k) {
-  const rates = D('exchange_rates').slice().sort((a, b) => a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.created_at < b.created_at ? 1 : -1)).slice(0, 15);
+  const rk = r => r.date + '|' + (r.updated_at || r.created_at), rates = D('exchange_rates').slice().sort((a, b) => rk(a) < rk(b) ? 1 : -1).slice(0, 15);
   const S_ = {
     shop: ['بيانات المحل والفاتورة', () => salesSettings()],
     rate: ['سعر صرف الدولار', () => `<button class="btn pri" style="width:100%;margin-bottom:12px" onclick="App.rateForm()">تحديث سعر اليوم</button>`
-      + (rates.length ? list(rates.map(r => cell({ title: dayLabel(r.date), sub: esc(userName(r.created_by)), end: n0(r.rate) + ' ج' }))) : emptyState('لم يُدخل سعر بعد', 'dollar'))],
+      + (rates.length ? list(rates.map(r => cell({ title: dayLabel(r.date), sub: [r.updated_at || r.created_at ? new Date(r.updated_at || r.created_at).toTimeString().slice(0, 5) : '', esc(userName(r.created_by))].filter(Boolean).join(' · '), end: n0(r.rate) + ' ج' }))) : emptyState('لم يُدخل سعر بعد', 'dollar'))],
     users: ['المستخدمون', () => `<button class="btn pri" style="width:100%;margin-bottom:12px" onclick="App.userForm()">${icon('plus')} مستخدم</button>`
       + list(D('users').map(u => cell({ letter: u.name.trim()[0], tint: u.role === 'manager' ? 'var(--blue)' : 'var(--teal)', title: esc(u.name), sub: u.role === 'manager' ? 'مدير · كل الفروع' : 'موظف · ' + esc(locName(u.location_id)), dim: u.active === false, end: u.active === false ? 'موقوف' : '', onclick: `App.userForm('${u.id}')` })))],
     locs: ['الفروع والمخزن', () => `<button class="btn pri" style="width:100%;margin-bottom:12px" onclick="App.locForm()">${icon('plus')} موقع</button>`
