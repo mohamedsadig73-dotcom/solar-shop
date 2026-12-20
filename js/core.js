@@ -131,12 +131,14 @@ const SEED_CATS = ['إيجار', 'رواتب', 'أجرة مهندس', 'ترحي�
 const MT = { opening: 'رصيد افتتاحي', income: 'مقبوضات', expense: 'مصروف', transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', owner_draw: 'مسحوبات المالك', closing_diff: 'فرق تقفيل', reversal: 'إلغاء مصروف', sale: 'مبيعات', sale_cancel: 'إلغاء فاتورة', bank_collect: 'تحصيل من بنك', supplier_pay: 'سداد مورد', landed_cost: 'مصاريف شحن وجمارك', refund: 'مرتجع للزبون' };
 
 const isMgr = () => S.user?.role === 'manager';
-/* حسابات المدير المشتركة: بنكك واحد لكل الفروع، وحساب التحويلات الخارجية (دولار) للمدير وحده.
+/* حسابات المدير المشتركة: بنكك وفوري حسابان واحدان لكل الفروع، وحساب التحويلات الخارجية (دولار) للمدير وحده.
    ليست تابعة لفرع (location_id = HQ)، فلا تدخل في تقفيل الفروع، ومعرّفاتها ثابتة لتتطابق بين الأجهزة. */
 const HQ = 'hq', HQ_NAME = 'حسابات المدير';
 const SHARED = [
   { id: 'acc-bankak', method: 'bankak', name: 'بنكك', currency: 'SDG', mgr_only: false, order: 0 },
-  { id: 'acc-intl', method: 'intl', name: 'تحويلات خارجية', currency: 'USD', mgr_only: true, order: 1 }];
+  { id: 'acc-fawry', method: 'fawry', name: 'فوري', currency: 'SDG', mgr_only: false, order: 1 },
+  { id: 'acc-intl', method: 'intl', name: 'تحويلات خارجية', currency: 'USD', mgr_only: true, order: 2 }];
+const SHARED_M = SHARED.map(a => a.method);
 const locName = id => id === HQ ? HQ_NAME : byId('locations', id)?.name || '—';
 const userName = id => byId('users', id)?.name || '—';
 const accName = a => a ? (a.name + (a.currency === 'USD' ? ' (دولار)' : '')) : '—';
@@ -144,15 +146,15 @@ const locs = () => D('locations').filter(l => l.active !== false).sort((a, b) =>
 const accs = loc => D('cash_accounts').filter(a => a.location_id === loc && a.active !== false).sort((a, b) => a.order - b.order);
 const sharedAccs = () => accs(HQ);
 const canSeeAcc = a => !!a && (!a.mgr_only || isMgr());
-const inAccs = loc => accs(loc).concat(sharedAccs().filter(canSeeAcc));    // استلام مال: الفرع + بنكك المدير (+ الخارجية للمدير)
+const inAccs = loc => accs(loc).concat(sharedAccs().filter(canSeeAcc));    // استلام مال: كاش الفرع + بنكك وفوري المدير (+ الخارجية للمدير)
 const outAccs = loc => accs(loc).concat(isMgr() ? sharedAccs() : []);       // صرف مال: الموظف من خزن فرعه فقط
 async function ensureShared() {
   for (const a of SHARED) if (!byId('cash_accounts', a.id)) { const o = rec({ ...a, location_id: HQ, active: true }); o.id = a.id; await put('cash_accounts', o); }
 }
-// تحويل الهيكل القديم (بنكك وخارجية لكل فرع) إلى حسابي المدير، مع نقل كل الحركات والمراجع
+// تحويل الهيكل القديم (بنكك وفوري وخارجية لكل فرع) إلى حسابات المدير، مع نقل كل الحركات والمراجع
 async function migrateShared() {
   if (!D('users').length) return;
-  const old = D('cash_accounts').filter(a => a.location_id !== HQ && (a.method === 'bankak' || a.method === 'intl') && a.active !== false);
+  const old = D('cash_accounts').filter(a => a.location_id !== HQ && SHARED_M.includes(a.method) && a.active !== false);
   if (!old.length && SHARED.every(a => byId('cash_accounts', a.id))) return;
   await ensureShared();
   if (!old.length) return;

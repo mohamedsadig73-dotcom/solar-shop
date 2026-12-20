@@ -30,10 +30,10 @@ async function seedDemo() {
   const L = [];
   for (let i = 0; i < LN.length; i++) {
     const l = await A('locations', { name: LN[i][0], type: LN[i][1], order: i, active: true }); L.push(l);
-    const ms = l.type === 'warehouse' ? METHODS.filter(m => m.k === 'cash') : METHODS.filter(m => m.k === 'cash' || m.k === 'fawry');
+    const ms = METHODS.filter(m => m.k === 'cash');
     for (let j = 0; j < ms.length; j++) await A('cash_accounts', { location_id: l.id, method: ms[j].k, name: ms[j].n, currency: ms[j].c, order: j, active: true });
   }
-  await ensureShared();   // بنكك والتحويلات الخارجية: حسابان واحدان للمدير
+  await ensureShared();   // بنكك وفوري والتحويلات الخارجية: حسابات واحدة للمدير
   const [L1, L2, L3, WH] = L;
   const emp = {};
   for (const [n, l] of [['عمر', L1], ['ياسر', L2], ['مصطفى', L3]]) emp[l.id] = await A('users', { name: n, role: 'employee', location_id: l.id, pin: await hashPin('1111'), active: true });
@@ -41,7 +41,7 @@ async function seedDemo() {
   for (let i = 0; i < SEED_ITEM_CATS.length; i++) await A('item_categories', { ...SEED_ITEM_CATS[i], order: i, active: true });
   for (let k = -30; k <= 0; k++) { at(day(k), 7); await A('exchange_rates', { date: day(k), rate: Math.round((2540 + (k + 30) * 3.6) / 5) * 5 }); }
   const rateOn = d => rateFor(d).rate;
-  const acc = (l, m) => m === 'bankak' || m === 'intl' ? byId('cash_accounts', 'acc-' + m) : accs(l.id).find(a => a.method === m);
+  const acc = (l, m) => SHARED_M.includes(m) ? byId('cash_accounts', 'acc-' + m) : accs(l.id).find(a => a.method === m);
   const ecat = n => D('expense_categories').find(c => c.name === n);
 
   /* --- الأصناف: [تصنيف، ماركة، موديل، مواصفات، قطاعي$، جملة$، تكلفة$، حد الطلب] --- */

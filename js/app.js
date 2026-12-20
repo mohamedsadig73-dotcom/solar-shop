@@ -46,8 +46,8 @@ async function doSetup() {
   await Sess.start(mgr); render();
 }
 async function createAccounts(l) {
-  // خزن الفرع: كاش وفوري (المخزن كاش فقط). بنكك والخارجية حسابان مشتركان للمدير (ensureShared)
-  const ms = l.type === 'warehouse' ? METHODS.filter(m => m.k === 'cash') : METHODS.filter(m => m.k === 'cash' || m.k === 'fawry');
+  // خزنة الفرع: كاش فقط. بنكك وفوري والخارجية حسابات مشتركة للمدير (ensureShared)
+  const ms = METHODS.filter(m => m.k === 'cash');
   await ensureShared();
   for (let i = 0; i < ms.length; i++)
     await add('cash_accounts', { location_id: l.id, method: ms[i].k, name: ms[i].n, currency: ms[i].c, order: i, active: true });
