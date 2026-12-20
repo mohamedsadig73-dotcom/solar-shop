@@ -227,7 +227,7 @@ window.App = {
   lAdd() { S.lines.push({ item_id: '', qty: '', unit: '', cost: '' }); $('#lines').innerHTML = linesEditor(); },
   lDel(i) { S.lines.splice(i, 1); $('#lines').innerHTML = linesEditor(); },
   async setRound(x) { await put('meta', { ...settings(), round: Number(x) }); render(); },
-  poForm, poView, poReceive, poCancel, supForm, supView, ppCalc,
+  poForm, poView, poReceive, poCancel, supForm, supView, ppCalc, ppSet,
   poPay(id) { S.poId = id; poPay(id); },
   saleForm, invoiceView, quoteView, cancelInvoice, cancelQuote, custForm, custView, collectBank,
   sPtype(x) { S.sale.ptype = x; for (const l of S.sale.lines) { const it = byId('items', l.item_id); if (it) l.price = String(defPrice(it, x, l.unit)); } refreshSale('lines'); },

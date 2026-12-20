@@ -123,36 +123,59 @@ function poReceive(id) {
 }
 function poPay(id) {
   if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
-  const o = byId('purchase_orders', id), rem = poRemain(o), r = rateFor(today());
+  const o = byId('purchase_orders', id), rem = Math.max(0, poRemain(o)), r = rateFor(today());
+  S.poId = id;
   const opts = D('cash_accounts').filter(a => a.active !== false);
-  const def = opts.find(a => a.location_id === S.loc && a.currency === o.currency) || opts[0];
-  modal('سداد ' + o.no + ' — ' + supName(o.supplier_id), `<p>المتبقي: <b>${fmt(rem, o.currency)}</b></p>
-    <label>من خزنة</label><select id="pp_a" onchange="App.ppCalc()">${opts.map(a => `<option value="${a.id}" ${a.id === def.id ? 'selected' : ''}>${esc(locName(a.location_id))} — ${esc(accName(a))} (${fmt(bal(a.id), a.currency)})</option>`).join('')}</select>
-    <div class="f2"><div><label>المبلغ بعملة الخزنة</label><input id="pp_m" inputmode="decimal" oninput="App.ppCalc()"></div>
-    <div><label>سعر الصرف</label><input id="pp_r" inputmode="decimal" value="${r?.rate || ''}" oninput="App.ppCalc()"></div></div>
-    <div id="pp_x" class="muted"></div>
+  // المورد الخارجي (دولار) يُسدَّد افتراضياً من حساب التحويلات الخارجية، والمحلي من خزنة بالجنيه
+  const def = (o.currency === 'USD' && byId('cash_accounts', 'acc-intl')?.active !== false && byId('cash_accounts', 'acc-intl'))
+    || opts.find(a => a.location_id === S.loc && a.currency === o.currency) || opts.find(a => a.currency === o.currency) || opts[0];
+  const cur = o.currency === 'USD' ? 'دولار' : 'جنيه';
+  modal('سداد ' + o.no + ' — ' + supName(o.supplier_id), `
+    <div class="tiles"><div class="tile"><span>المتبقي للمورد</span><b>${fmt(rem, o.currency)}</b></div></div>
+    <label>المبلغ الذي يُسدَّد للمورد (${cur})</label><input id="pp_s" inputmode="decimal" value="${rem ? round(rem, o.currency) : ''}" oninput="App.ppCalc('s')">
+    <div class="chips" style="margin-top:6px"><button class="fchip" onclick="App.ppSet(1)">المتبقي كاملاً</button><button class="fchip" onclick="App.ppSet(0.5)">النصف</button></div>
+    <label>من خزنة</label><select id="pp_a" onchange="App.ppCalc('a')">${opts.map(a => `<option value="${a.id}" ${a.id === def.id ? 'selected' : ''}>${esc(locName(a.location_id))} — ${esc(accName(a))} (${fmt(bal(a.id), a.currency)})</option>`).join('')}</select>
+    <div class="f2" id="pp_conv"><div><label>يُخصم من الخزنة</label><input id="pp_m" inputmode="decimal" oninput="App.ppCalc('m')"></div>
+    <div><label>سعر الصرف</label><input id="pp_r" inputmode="decimal" value="${r?.rate || ''}" oninput="App.ppCalc('r')"></div></div>
+    <div id="pp_x" class="muted" style="font-size:13px"></div>
     <div class="f2"><div><label>التاريخ</label><input id="pp_d" type="date" value="${today()}" max="${today()}"></div><div><label>ملاحظة</label><input id="pp_n" placeholder="مثلاً: تحويل بنكك"></div></div>`,
   async () => {
-    const a = byId('cash_accounts', v('pp_a')), m = num(v('pp_m')), rr = num(v('pp_r')), d = v('pp_d');
-    if (!(m > 0)) return mErr('اكتب المبلغ');
-    if (a.currency !== o.currency && !(rr > 0)) return mErr('اكتب سعر الصرف');
+    const a = byId('cash_accounts', v('pp_a')), sv = num(v('pp_s')), m = num(v('pp_m')), rr = num(v('pp_r')), d = v('pp_d');
+    const same = a.currency === o.currency;
+    if (!(sv > 0) || !(same || m > 0)) return mErr('اكتب المبلغ');
+    if (!same && !(rr > 0)) return mErr('اكتب سعر الصرف');
     if (locked(a.location_id, d)) return mErr('هذا اليوم مُقفل في تلك الخزنة');
-    const applied = a.currency === o.currency ? m : (a.currency === 'SDG' ? m / rr : m * rr);
-    if (applied > rem + poTol(o) && !(await ask('المبلغ أكبر من المتبقي للمورد، وسيُسجَّل الفرق دفعة مقدمة. متابعة؟'))) return false;
-    if (bal(a.id) < m && !(await ask('رصيد الخزنة لا يكفي وسيصبح سالباً. متابعة؟'))) return false;
-    await addMove({ account_id: a.id, location_id: a.location_id, date: d, amount: -m, type: 'supplier_pay', ref_id: o.id, note: 'سداد ' + o.no + ' — ' + supName(o.supplier_id) + (v('pp_n').trim() ? ' — ' + v('pp_n').trim() : '') });
-    const payments = (o.payments || []).concat([{ account_id: a.id, amount: m, currency: a.currency, rate: rr || null, applied: round(applied, o.currency), date: d, by: S.user.id }]);
+    const out = same ? sv : m, applied = sv;
+    if (applied > rem + poTol(o) && !(await ask(`المبلغ أكبر من المتبقي بـ ${fmt(applied - rem, o.currency)}، وسيُسجَّل الفرق دفعة مقدمة للمورد. متابعة؟`))) return false;
+    if (bal(a.id) < out && !(await ask('رصيد الخزنة لا يكفي وسيصبح سالباً. متابعة؟'))) return false;
+    await addMove({ account_id: a.id, location_id: a.location_id, date: d, amount: -out, type: 'supplier_pay', ref_id: o.id, note: 'سداد ' + o.no + ' — ' + supName(o.supplier_id) + (v('pp_n').trim() ? ' — ' + v('pp_n').trim() : '') });
+    const payments = (o.payments || []).concat([{ account_id: a.id, amount: out, currency: a.currency, rate: same ? null : rr, applied: round(applied, o.currency), date: d, by: S.user.id }]);
     await upd('purchase_orders', o, { payments, paid: round(payments.reduce((t, p) => t + p.applied, 0), o.currency) }, 'pay');
     setTimeout(() => poView(o.id), 0); return true;
   }, 'تسجيل السداد');
-  App.ppCalc();
+  ppCalc('s');
 }
-function ppCalc() {
-  const o = byId('purchase_orders', S.poId), a = byId('cash_accounts', v('pp_a')), m = num(v('pp_m')), rr = num(v('pp_r'));
-  if (!a || !$('#pp_x')) return;
-  $('#pp_r').parentElement.style.visibility = a.currency !== o.currency ? 'visible' : 'hidden';
-  $('#pp_x').textContent = m > 0 && a.currency !== o.currency && rr > 0 ? 'يُخصم من حساب المورد: ' + fmt(a.currency === 'SDG' ? m / rr : m * rr, o.currency) : '';
+// حقلان مترابطان: ما يُسدَّد للمورد بعملته، وما يُخصم من الخزنة بعملتها — تعديل أحدهما يحسب الآخر
+function ppCalc(src) {
+  const o = byId('purchase_orders', S.poId), a = byId('cash_accounts', v('pp_a'));
+  if (!o || !a || !$('#pp_x')) return;
+  const same = a.currency === o.currency, rr = num(v('pp_r')), sv = num(v('pp_s')), m = num(v('pp_m'));
+  $('#pp_conv').style.display = same ? 'none' : '';
+  // تحويل بين عملة المورد وعملة الخزنة
+  const toAcc = x => o.currency === 'USD' ? x * rr : x / rr, toSup = x => o.currency === 'USD' ? x / rr : x * rr;
+  if (!same && rr > 0) {
+    if (src === 'm') { if (m > 0) $('#pp_s').value = round(toSup(m), o.currency); }
+    else if (sv > 0) $('#pp_m').value = round(toAcc(sv), a.currency);
+  }
+  const s2 = num(v('pp_s')), out = same ? s2 : num(v('pp_m')), rem = Math.max(0, poRemain(o));
+  const msgs = [];
+  if (out > 0) msgs.push('يُخصم من ' + esc(accName(a)) + ': <b>' + fmt(out, a.currency) + '</b>');
+  if (s2 > rem + poTol(o)) msgs.push('<span class="neg">أكبر من المتبقي بـ ' + fmt(s2 - rem, o.currency) + '</span>');
+  else if (s2 > 0 && s2 < rem - poTol(o)) msgs.push('يبقى للمورد بعدها ' + fmt(rem - s2, o.currency));
+  if (out > bal(a.id)) msgs.push('<span class="neg">رصيد الخزنة لا يكفي</span>');
+  $('#pp_x').innerHTML = msgs.join(' · ');
 }
+function ppSet(f) { const o = byId('purchase_orders', S.poId); $('#pp_s').value = round(Math.max(0, poRemain(o)) * f, o.currency); ppCalc('s'); }
 async function poCancel(id) {
   if (!isMgr()) return note('المشتريات والموردون للمدير فقط');
   const o = byId('purchase_orders', id); if (o.status !== 'ordered' || o.paid) return;
