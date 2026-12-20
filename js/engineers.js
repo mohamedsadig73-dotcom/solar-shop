@@ -42,7 +42,7 @@ function engView(id) {
     + sect('المصروف له') + (s.pays.length ? list(s.pays.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(p => cell({ icon: 'dollar', tint: 'var(--green)', title: fmt(p.amount, p.currency), sub: `${dayLabel(p.date)} · ${esc(byId('cash_accounts', p.account_id)?.name || '')} · ${esc(locName(p.location_id))}${p.note ? ' · ' + esc(p.note) : ''}`, onclick: `App.expenseView('${p.id}')` }))) : emptyState('لم يُصرف له شيء بعد', 'dollar')));
 }
 function engPay(id) {
-  const e = byId('engineers', id), s = engStats(id), L = S.loc, ac = accs(L).filter(a => a.currency === 'SDG');
+  const e = byId('engineers', id), s = engStats(id), L = S.loc, ac = outAccs(L).filter(a => a.currency === 'SDG');
   modal('صرف مستحقات ' + e.name, `<p class="muted">المستحق له الآن ${fmt(Math.max(0, s.bal), 'SDG')}. يُسجَّل الصرف كمصروف بند «أجرة مهندس» في ${esc(locName(L))}.</p>
     <div class="f2"><div><label>المبلغ (ج)</label><input id="ep_a" inputmode="decimal" value="${Math.max(0, s.bal) || ''}"></div><div><label>من خزنة</label><select id="ep_acc">${ac.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div></div>
     <label>ملاحظة</label><input id="ep_n" placeholder="مثال: نسبة تركيبات الأسبوع">`,

@@ -131,11 +131,42 @@ const SEED_CATS = ['إيجار', 'رواتب', 'أجرة مهندس', 'ترحي�
 const MT = { opening: 'رصيد افتتاحي', income: 'مقبوضات', expense: 'مصروف', transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', owner_draw: 'مسحوبات المالك', closing_diff: 'فرق تقفيل', reversal: 'إلغاء مصروف', sale: 'مبيعات', sale_cancel: 'إلغاء فاتورة', bank_collect: 'تحصيل من بنك', supplier_pay: 'سداد مورد', landed_cost: 'مصاريف شحن وجمارك', refund: 'مرتجع للزبون' };
 
 const isMgr = () => S.user?.role === 'manager';
-const locName = id => byId('locations', id)?.name || '—';
+/* حسابات المدير المشتركة: بنكك واحد لكل الفروع، وحساب التحويلات الخارجية (دولار) للمدير وحده.
+   ليست تابعة لفرع (location_id = HQ)، فلا تدخل في تقفيل الفروع، ومعرّفاتها ثابتة لتتطابق بين الأجهزة. */
+const HQ = 'hq', HQ_NAME = 'حسابات المدير';
+const SHARED = [
+  { id: 'acc-bankak', method: 'bankak', name: 'بنكك', currency: 'SDG', mgr_only: false, order: 0 },
+  { id: 'acc-intl', method: 'intl', name: 'تحويلات خارجية', currency: 'USD', mgr_only: true, order: 1 }];
+const locName = id => id === HQ ? HQ_NAME : byId('locations', id)?.name || '—';
 const userName = id => byId('users', id)?.name || '—';
 const accName = a => a ? (a.name + (a.currency === 'USD' ? ' (دولار)' : '')) : '—';
 const locs = () => D('locations').filter(l => l.active !== false).sort((a, b) => a.order - b.order);
 const accs = loc => D('cash_accounts').filter(a => a.location_id === loc && a.active !== false).sort((a, b) => a.order - b.order);
+const sharedAccs = () => accs(HQ);
+const canSeeAcc = a => !!a && (!a.mgr_only || isMgr());
+const inAccs = loc => accs(loc).concat(sharedAccs().filter(canSeeAcc));    // استلام مال: الفرع + بنكك المدير (+ الخارجية للمدير)
+const outAccs = loc => accs(loc).concat(isMgr() ? sharedAccs() : []);       // صرف مال: الموظف من خزن فرعه فقط
+async function ensureShared() {
+  for (const a of SHARED) if (!byId('cash_accounts', a.id)) { const o = rec({ ...a, location_id: HQ, active: true }); o.id = a.id; await put('cash_accounts', o); }
+}
+// تحويل الهيكل القديم (بنكك وخارجية لكل فرع) إلى حسابي المدير، مع نقل كل الحركات والمراجع
+async function migrateShared() {
+  if (!D('users').length) return;
+  const old = D('cash_accounts').filter(a => a.location_id !== HQ && (a.method === 'bankak' || a.method === 'intl') && a.active !== false);
+  if (!old.length && SHARED.every(a => byId('cash_accounts', a.id))) return;
+  await ensureShared();
+  if (!old.length) return;
+  const map = Object.fromEntries(old.map(a => [a.id, 'acc-' + a.method]));
+  const fix = id => map[id] || id;
+  for (const m of D('cash_moves').filter(m => map[m.account_id])) await put('cash_moves', { ...m, account_id: fix(m.account_id) });
+  for (const e of D('expenses').filter(e => map[e.account_id])) await put('expenses', { ...e, account_id: fix(e.account_id) });
+  for (const x of D('invoices').filter(x => x.payments.some(p => map[p.account_id]) || (x.returns || []).some(r => map[r.account_id])))
+    await put('invoices', { ...x, payments: x.payments.map(p => ({ ...p, account_id: fix(p.account_id) })), returns: (x.returns || []).map(r => ({ ...r, account_id: fix(r.account_id) })) });
+  for (const o of D('purchase_orders').filter(o => (o.payments || []).some(p => map[p.account_id])))
+    await put('purchase_orders', { ...o, payments: o.payments.map(p => ({ ...p, account_id: fix(p.account_id) })) });
+  for (const c of D('day_closings').filter(c => c.lines.some(l => map[l.account_id]))) await put('day_closings', { ...c, lines: c.lines.filter(l => !map[l.account_id]) });
+  for (const a of old) await put('cash_accounts', { ...a, active: false, merged_into: map[a.id] });
+}
 const cats = () => D('expense_categories').filter(c => c.active !== false).sort((a, b) => a.order - b.order);
 
 function rateFor(date) {

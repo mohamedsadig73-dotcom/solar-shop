@@ -10,7 +10,7 @@ function returnForm(id) {
   if (hasBankOpen(x)) return note('فاتورة بتمويل بنكي: المرتجع يتطلب تسوية مع البنك أولاً.');
   const share = x.subtotal ? (x.subtotal - x.discount) / x.subtotal : 1;
   S.ret = { x, share };
-  const opts = accs(x.location_id);
+  const opts = outAccs(x.location_id);
   modal('مرتجع من ' + x.no, `<p class="muted" style="margin-top:0">اكتب الكمية المرتجعة لكل بند. البضاعة تعود للمخزون والمبلغ يُرد من الخزنة.</p>
     ${x.lines.map((l, i) => { const it = byId('items', l.item_id), f = l.qty / l.uqty, left = (l.qty - retQty(x, i)) / f;
       return `<div class="line"><div class="row"><b class="sp">${esc(itemTitle(it))}</b></div>

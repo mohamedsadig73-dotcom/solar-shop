@@ -61,7 +61,7 @@ function saleForm(kind, opts = {}) {
     kind, quote_id: q?.id || null, customer_id: q?.customer_id || '', ptype, newCust: false,
     lines: opts.lines ? opts.lines.map(l => { const it = byId('items', l.item_id); return { item_id: l.item_id, qty: String(l.qty), unit: it.unit, price: String(defPrice(it, 'retail', it.unit)) }; }) : q ? q.lines.map(l => { const it = byId('items', l.item_id); const p = defPrice(it, ptype, l.unit); return { item_id: l.item_id, qty: String(l.uqty), unit: l.unit, price: String(p === '' ? l.price : p) }; }) : [{ item_id: '', qty: '', unit: '', price: '' }],
     discount: q?.discount ? String(q.discount) : '', install: q?.install ? String(q.install) : '', engineer_id: q?.engineer_id || '', note: q?.note || '', validity: '7',
-    payments: [{ acc: accs(S.loc)[0]?.id || '', amount: '', bank: '' }]
+    payments: [{ acc: inAccs(S.loc)[0]?.id || '', amount: '', bank: '' }]
   };
   const title = kind === 'invoice' ? (q ? 'فاتورة من ' + q.no : 'فاتورة جديدة') : 'عرض سعر جديد';
   modal(title + ' — ' + locName(S.loc), `<div id="sbody">${saleBody()}</div>`, saveSale, kind === 'invoice' ? 'حفظ الفاتورة' : 'حفظ عرض السعر');
@@ -129,7 +129,7 @@ function saleTotals() {
     ${isMgr() && c.r ? `<div class="muted" style="text-align:left">≈ ${fmt(c.total / c.r, 'USD')}</div>` : ''}</div>`;
 }
 function payRows() {
-  const s = S.sale, c = saleCalc(), opts = accs(S.loc);
+  const s = S.sale, c = saleCalc(), opts = inAccs(S.loc);
   return s.payments.map((p, i) => {
     const a = byId('cash_accounts', p.acc);
     return `<div class="line"><div class="row"><select class="sp" onchange="App.spSet(${i},'acc',this.value,true)">${opts.map(x => `<option value="${x.id}" ${x.id === p.acc ? 'selected' : ''}>${esc(accName(x))}</option>`).join('')}<option value="bank" ${p.acc === 'bank' ? 'selected' : ''}>تمويل بنكي</option></select>
@@ -367,7 +367,7 @@ function custView(id) {
 }
 
 /* ---------- مستحقات البنوك ---------- */
-const bankAcc = () => (accs(S.loc).find(a => a.method === 'bankak') || accs(S.loc).find(a => a.currency === 'SDG'))?.id || '';
+const bankAcc = () => (byId('cash_accounts', 'acc-bankak')?.active !== false && byId('cash_accounts', 'acc-bankak') || accs(S.loc).find(a => a.currency === 'SDG'))?.id || '';
 function vBanks() {
   const xs = D('bank_receivables').filter(b => b.status !== 'cancelled').sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || (a.date < b.date ? -1 : 1));
   const open = xs.filter(b => b.status === 'open');

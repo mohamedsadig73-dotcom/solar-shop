@@ -46,7 +46,9 @@ async function doSetup() {
   await Sess.start(mgr); render();
 }
 async function createAccounts(l) {
-  const ms = l.type === 'warehouse' ? METHODS.filter(m => m.k === 'cash') : METHODS;
+  // خزن الفرع: كاش وفوري (المخزن كاش فقط). بنكك والخارجية حسابان مشتركان للمدير (ensureShared)
+  const ms = l.type === 'warehouse' ? METHODS.filter(m => m.k === 'cash') : METHODS.filter(m => m.k === 'cash' || m.k === 'fawry');
+  await ensureShared();
   for (let i = 0; i < ms.length; i++)
     await add('cash_accounts', { location_id: l.id, method: ms[i].k, name: ms[i].n, currency: ms[i].c, order: i, active: true });
 }
@@ -260,7 +262,7 @@ window.App = {
     const c = saleCalc(), el = $('#sprem'), ok = Math.abs(c.rem) <= payTol(c.r); el.className = ok ? 'pos' : 'neg';
     el.textContent = ok ? 'مدفوع بالكامل' : (c.rem > 0 ? 'المتبقي ' : 'زيادة ') + fmt(Math.abs(c.rem), 'SDG');
   },
-  spAdd() { S.sale.payments.push({ acc: accs(S.loc)[0]?.id || '', amount: '', bank: '' }); $('#spay').innerHTML = payRows(); },
+  spAdd() { S.sale.payments.push({ acc: inAccs(S.loc)[0]?.id || '', amount: '', bank: '' }); $('#spay').innerHTML = payRows(); },
   spDel(i) { S.sale.payments.splice(i, 1); $('#spay').innerHTML = payRows(); },
   spFill() {
     const c = saleCalc(), ps = S.sale.payments, last = ps[ps.length - 1];
@@ -327,6 +329,7 @@ try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || loc
   if (!dev) { dev = { id: 'device', value: uuid() }; await put('meta', dev); }
   S.device = dev.value;
   if (D('users').length && !D('item_categories').length) await seedItemCats();
+  try { await migrateShared(); } catch (e) { console.warn('migrateShared', e); }
   if (!D('users').length) { Sess.clear(); cloudOn() ? renderWaiting() : renderSetup(); }
   else if (await Sess.restore()) render();   // العودة للجلسة والشاشة نفسها بعد إعادة التحميل
   else renderLogin();

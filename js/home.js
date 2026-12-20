@@ -37,7 +37,7 @@ function vHome() {
   </div>
   <div class="sec-t">الخزن</div>
   <div class="card" style="padding:4px 16px" onclick="App.go('treasury')">
-    ${accs(L).map(a => `<div class="lrow" style="cursor:pointer"><span class="sp">${esc(accName(a))}</span><b class="${bal(a.id) < 0 ? 'neg' : ''}">${fmt(bal(a.id), a.currency)}</b></div>`).join('') || '<div class="empty">لا توجد خزن</div>'}
+    ${accs(L).concat(isMgr() ? sharedAccs() : []).map(a => `<div class="lrow" style="cursor:pointer"><span class="sp">${esc(accName(a))}</span><b class="${bal(a.id) < 0 ? 'neg' : ''}">${fmt(bal(a.id), a.currency)}</b></div>`).join('') || '<div class="empty">لا توجد خزن</div>'}
   </div>
   ${lowCard(L)}`;
 }

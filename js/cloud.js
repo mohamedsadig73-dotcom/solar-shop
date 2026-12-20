@@ -98,7 +98,8 @@ async function syncNow(manual) {
   if (!navigator.onLine) { CS.status = 'offline'; paintSync(); return; }
   CS.busy = true; CS.status = 'syncing'; paintSync();
   try {
-    const pushed = await pushAll(), pulled = await pullAll();
+    const pulled0 = await pullAll(); if (pulled0) await migrateShared();
+    const pushed = await pushAll(), pulled = pulled0 + await pullAll();
     await saveCloud({ last_sync: new Date().toISOString(), last_error: '' });
     CS.status = 'ok'; CS.err = '';
     if (CS.reset) { CS.reset = false; App.close(); D('users').length ? renderLogin() : renderWaiting(); note('صفّر المدير بيانات المحل لبدء التشغيل الفعلي'); }

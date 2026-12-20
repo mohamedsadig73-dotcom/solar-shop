@@ -32,7 +32,7 @@ function expenseForm() {
     <div class="f2"><div><label>التاريخ</label><input id="e_d" type="date" value="${today()}" max="${today()}"></div>
     <div><label>المبلغ</label><input id="e_a" inputmode="decimal" placeholder="0"></div></div>
     <label>التصنيف</label><select id="e_c">${cats().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
-    <label>دُفع من</label><select id="e_acc">${accs(L).map(a => `<option value="${a.id}">${esc(accName(a))} — الرصيد ${fmt(bal(a.id), a.currency)}</option>`).join('')}</select>
+    <label>دُفع من</label><select id="e_acc">${outAccs(L).map(a => `<option value="${a.id}">${esc(accName(a))} — الرصيد ${fmt(bal(a.id), a.currency)}</option>`).join('')}</select>
     <label>ملاحظة</label><input id="e_n" placeholder="مثلاً: ترحيل ألواح من بورتسودان">
     <label class="btn" style="width:100%;margin-top:14px">${icon('camera')} إرفاق صورة الإيصال<input type="file" accept="image/*" capture="environment" style="display:none" onchange="App.pickPhoto(this)"></label><div id="e_ph" class="muted center"></div>`,
   async () => {
@@ -63,14 +63,16 @@ async function cancelExpense(id) {
 
 /* ===================== الخزن ===================== */
 function vTreasury() {
-  const L = S.loc, xs = accs(L);
+  const L = S.loc, own = accs(L), sh = isMgr() ? sharedAccs() : [], xs = own.concat(sh);
   if (!S.acc || !xs.some(a => a.id === S.acc)) S.acc = xs[0]?.id;
+  const tile = x => `<button class="tile ${x.id === S.acc ? 'sel' : ''}" onclick="App.setAcc('${x.id}')"><span>${esc(accName(x))}</span><b class="${bal(x.id) < 0 ? 'neg' : ''}">${fmt(bal(x.id), x.currency)}</b></button>`;
   const a = byId('cash_accounts', S.acc);
   let run = 0;
   const ms = a ? movesOf(a.id).slice().sort((x, y) => x.date !== y.date ? (x.date < y.date ? -1 : 1) : (x.created_at < y.created_at ? -1 : 1)).map(m => ({ ...m, run: (run += m.amount) })).reverse().slice(0, 150) : [];
   return `<div class="toolbar"><button class="btn sm" onclick="App.moveForm('income')">${icon('down')} مقبوضات</button><button class="btn sm" onclick="App.transferForm()">${icon('swap')} تحويل</button>
       ${isMgr() ? `<button class="btn sm" onclick="App.moveForm('owner_draw')">${icon('up')} مسحوبات</button><button class="btn sm" onclick="App.moveForm('opening')">افتتاحي</button>` : ''}</div>
-    <div class="tiles">${xs.map(x => `<button class="tile ${x.id === S.acc ? 'sel' : ''}" onclick="App.setAcc('${x.id}')"><span>${esc(accName(x))}</span><b class="${bal(x.id) < 0 ? 'neg' : ''}">${fmt(bal(x.id), x.currency)}</b></button>`).join('')}</div>
+    <div class="tiles">${own.map(tile).join('')}</div>
+    ${sh.length ? sect(HQ_NAME, 'لكل الفروع') + `<div class="tiles">${sh.map(tile).join('')}</div>` : ''}
     ${a ? sect('حركة ' + esc(accName(a)), ms.length ? ms.length + ' حركة' : '') + (ms.length ? list(ms.map(m => cell({ icon: m.amount >= 0 ? 'down' : 'up', tint: m.amount >= 0 ? 'var(--green)' : 'var(--red)',
       title: MT[m.type] || m.type, sub: [esc(m.note), dayLabel(m.date), esc(userName(m.created_by))].filter(Boolean).join(' · '),
       end: (m.amount >= 0 ? '+' : '') + fmt(m.amount, a.currency), endSub: 'الرصيد ' + fmt(m.run, a.currency), endCls: m.amount >= 0 ? 'pos' : 'neg' }))) : emptyState('لا توجد حركات', 'wallet')) : ''}`;
@@ -82,7 +84,7 @@ function moveForm(type) {
   modal(titles[type] + ' — ' + locName(L), `
     <div class="f2"><div><label>التاريخ</label><input id="m_d" type="date" value="${today()}" max="${today()}"></div>
     <div><label>المبلغ</label><input id="m_a" inputmode="decimal"></div></div>
-    <label>الخزنة</label><select id="m_acc">${accs(L).map(a => `<option value="${a.id}">${esc(accName(a))}</option>`).join('')}</select>
+    <label>الخزنة</label><select id="m_acc">${outAccs(L).map(a => `<option value="${a.id}">${esc(accName(a))}</option>`).join('')}</select>
     <label>البيان</label><input id="m_n" value="">
     ${type === 'income' ? '<p class="muted">للمقبوضات خارج الفواتير فقط. المبيعات تُسجَّل من الفواتير تلقائياً.</p>' : ''}`,
   async () => {
@@ -97,8 +99,8 @@ function moveForm(type) {
 }
 function transferForm() {
   const L = S.loc;
-  const from = accs(L);
-  const to = D('cash_accounts').filter(a => a.active !== false);
+  const from = outAccs(L);
+  const to = D('cash_accounts').filter(a => a.active !== false && canSeeAcc(a));
   modal('تحويل بين الخزن', `
     <label>التاريخ</label><input id="t_d" type="date" value="${today()}" max="${today()}">
     <label>من خزنة</label><select id="t_f" onchange="App.tCalc()">${from.map(a => `<option value="${a.id}">${esc(locName(a.location_id))} — ${esc(accName(a))}</option>`).join('')}</select>

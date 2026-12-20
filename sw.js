@@ -1,6 +1,6 @@
 // يحفظ واجهة التطبيق على الجهاز ليفتح ويعمل بدون إنترنت.
 // غيّر رقم الإصدار عند كل تحديث ليُحمَّل الجديد.
-const VERSION = 'solar-shop-v12';
+const VERSION = 'solar-shop-v13';
 const ASSETS = ['./', 'index.html', 'manifest.json', 'css/fonts.css', 'css/invoice.css', 'css/tokens.css', 'css/ui.css', 'js/app.js', 'js/brand.js', 'js/core.js', 'js/session.js', 'js/ptr.js', 'js/demo.js', 'js/engineers.js', 'js/prices.js', 'js/cloud.js', 'js/config.js', 'js/features.js', 'js/home.js', 'js/import.js', 'js/money.js', 'js/purchases.js', 'js/reports.js', 'js/sales.js', 'js/stock.js', 'js/ui.js', 'fonts/plex-arabic-400.woff2', 'fonts/plex-arabic-500.woff2', 'fonts/plex-arabic-600.woff2', 'fonts/plex-arabic-700.woff2', 'fonts/plex-latin-400.woff2', 'fonts/plex-latin-500.woff2', 'fonts/plex-latin-600.woff2', 'fonts/plex-latin-700.woff2', 'fonts/readex-arabic-500.woff2', 'fonts/readex-arabic-700.woff2', 'fonts/readex-latin-700.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const LAZY = ['js/vendor/xlsx.full.min.js'];
 

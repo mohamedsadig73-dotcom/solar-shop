@@ -87,7 +87,7 @@ function xlParse(X, wb) {
   const ra = rowsOf('الخزن');
   if (ra) for (let r = 1; r < ra.length; r++) {
     const [ln, an, , bv] = ra[r]; if (!String(ln).trim() && !String(an).trim()) continue;
-    const l = byName(ln); if (!l) { err('الخزن', r + 1, 'موقع غير معروف: ' + ln); continue; }
+    const l = String(ln).trim() === HQ_NAME ? { id: HQ, name: HQ_NAME } : byName(ln); if (!l) { err('الخزن', r + 1, 'موقع غير معروف: ' + ln); continue; }
     const a = accs(l.id).find(x => x.name === String(an).trim()); if (!a) { err('الخزن', r + 1, 'خزنة غير معروفة: ' + an); continue; }
     const amt = numOrNull(bv, 'الخزن', r + 1, 'الرصيد'); if (!amt) continue;
     if (movesOf(a.id).length) { warn('الخزن', r + 1, `${l.name} / ${a.name} فيها حركات سابقة، فلن يُضاف رصيد افتتاحي`); continue; }
