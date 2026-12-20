@@ -38,7 +38,7 @@ async function doSetup() {
     const l = await add('locations', { name: names[i], type: wh ? 'warehouse' : 'branch', order: i, active: true });
     await createAccounts(l);
   }
-  for (let i = 0; i < SEED_CATS.length; i++) await add('expense_categories', { name: SEED_CATS[i], order: i, active: true });
+  for (let i = 0; i < SEED_CATS.length; i++) await add('expense_categories', { name: SEED_CATS[i], order: i, active: true, mgr_only: MGR_CATS.includes(SEED_CATS[i]) });
   await seedItemCats();
   const r = num(v('s_rate'));
   if (r > 0) await add('exchange_rates', { date: today(), rate: r });
@@ -329,7 +329,7 @@ try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || loc
   if (!dev) { dev = { id: 'device', value: uuid() }; await put('meta', dev); }
   S.device = dev.value;
   if (D('users').length && !D('item_categories').length) await seedItemCats();
-  try { await migrateShared(); } catch (e) { console.warn('migrateShared', e); }
+  try { await migrateShared(); await ensureCatFlags(); } catch (e) { console.warn('migrate', e); }
   if (!D('users').length) { Sess.clear(); cloudOn() ? renderWaiting() : renderSetup(); }
   else if (await Sess.restore()) render();   // العودة للجلسة والشاشة نفسها بعد إعادة التحميل
   else renderLogin();

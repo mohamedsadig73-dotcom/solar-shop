@@ -58,7 +58,7 @@ function settingsSheet(k) {
     locs: ['الفروع والمخزن', () => `<button class="btn pri" style="width:100%;margin-bottom:12px" onclick="App.locForm()">${icon('plus')} موقع</button>`
       + list(locs().map(l => cell({ icon: l.type === 'warehouse' ? 'box' : 'store', tint: l.type === 'warehouse' ? '#A2845E' : 'var(--blue)', title: esc(l.name), sub: accs(l.id).map(a => esc(a.name)).join('، '), onclick: `App.locForm('${l.id}')` })))],
     ecats: ['تصنيفات المنصرفات', () => `<button class="btn pri" style="width:100%;margin-bottom:12px" onclick="App.catForm()">${icon('plus')} تصنيف</button>`
-      + list(D('expense_categories').slice().sort((a, b) => a.order - b.order).map(c => cell({ title: esc(c.name), dim: c.active === false, end: c.active === false ? 'موقوف' : 'نشط', endCls: c.active === false ? '' : 'pos', onclick: `App.toggleCat('${c.id}')` }))) + '<p class="muted center">اضغط على التصنيف لإيقافه أو تفعيله.</p>'],
+      + list(D('expense_categories').slice().sort((a, b) => a.order - b.order).map(c => cell({ title: esc(c.name), sub: c.mgr_only ? 'للمدير فقط' : '', dim: c.active === false, end: c.active === false ? 'موقوف' : 'نشط', endCls: c.active === false ? '' : 'pos', onclick: `App.catForm('${c.id}')` }))) + '<p class="muted center">اضغط على التصنيف لتعديله أو إيقافه أو جعله للمدير فقط.</p>'],
     icats: ['تصنيفات الأصناف والتسعير', () => stockSettings()],
     import: ['الاستيراد من Excel', () => `<div class="card"><p style="margin-top:0">لإدخال بيانات المحل دفعة واحدة عند البدء: الأصناف وأرصدتها في كل موقع، وأرصدة الخزن، والزبائن، والموردين ومستحقاتهم.</p>
       <div class="kv"><span>1</span><b>نزّل القالب، فهو مُعَدّ بتصنيفات المحل ومواقعه</b></div><div class="kv"><span>2</span><b>املأه في Excel أو Google Sheets</b></div><div class="kv"><span>3</span><b>اختره هنا، وراجع نتيجة الفحص، ثم استورد</b></div></div>
@@ -130,10 +130,19 @@ function locForm(id) {
     return true;
   });
 }
-function catForm() {
-  modal('تصنيف منصرفات جديد', `<label>الاسم</label><input id="k_n">`, async () => {
-    const n = v('k_n').trim(); if (!n) return mErr('اكتب الاسم');
-    await add('expense_categories', { name: n, order: D('expense_categories').length, active: true }); return true;
+function catForm(id) {
+  const c = id ? byId('expense_categories', id) : null, fixed = c && MGR_CATS.includes(c.name);
+  modal(c ? 'تصنيف: ' + c.name : 'تصنيف منصرفات جديد', `<label>الاسم</label><input id="k_n" value="${esc(c?.name || '')}" ${fixed ? 'disabled' : ''}>
+    <label class="row" style="gap:10px;margin-top:14px"><input type="checkbox" id="k_m" style="width:auto" ${c?.mgr_only ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span class="sp">للمدير فقط <span class="muted">(لا يظهر للموظف عند تسجيل مصروف)</span></span></label>
+    ${fixed ? '<p class="muted">الرواتب ونسب المهندسين يصرفها المدير وحده دائماً.</p>' : ''}
+    ${c ? `<label class="row" style="gap:10px;margin-top:10px"><input type="checkbox" id="k_a" style="width:auto" ${c.active !== false ? 'checked' : ''}><span class="sp">نشط</span></label>` : ''}`,
+  async () => {
+    const n = fixed ? c.name : v('k_n').trim(); if (!n) return mErr('اكتب الاسم');
+    if (D('expense_categories').some(x => x.name === n && x.id !== id)) return mErr('الاسم موجود');
+    const data = { name: n, mgr_only: fixed ? true : $('#k_m').checked };
+    if (c) { data.active = $('#k_a').checked; await upd('expense_categories', c, data); }
+    else await add('expense_categories', { ...data, order: D('expense_categories').length, active: true });
+    setTimeout(() => settingsSheet('ecats'), 0); return true;
   });
 }
 function exportData() {

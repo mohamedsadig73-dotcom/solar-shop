@@ -31,7 +31,7 @@ function expenseForm() {
   modal('مصروف جديد — ' + locName(L), `
     <div class="f2"><div><label>التاريخ</label><input id="e_d" type="date" value="${today()}" max="${today()}"></div>
     <div><label>المبلغ</label><input id="e_a" inputmode="decimal" placeholder="0"></div></div>
-    <label>التصنيف</label><select id="e_c">${cats().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+    <label>التصنيف</label><select id="e_c">${cats().filter(catAllowed).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
     <label>دُفع من</label><select id="e_acc">${outAccs(L).map(a => `<option value="${a.id}">${esc(accName(a))} — الرصيد ${fmt(bal(a.id), a.currency)}</option>`).join('')}</select>
     <label>ملاحظة</label><input id="e_n" placeholder="مثلاً: ترحيل ألواح من بورتسودان">
     <label class="btn" style="width:100%;margin-top:14px">${icon('camera')} إرفاق صورة الإيصال<input type="file" accept="image/*" capture="environment" style="display:none" onchange="App.pickPhoto(this)"></label><div id="e_ph" class="muted center"></div>`,
@@ -46,6 +46,7 @@ function expenseForm() {
     const sdg = acc.currency === 'USD' ? (r ? amt * r.rate : 0) : amt;
     const usd = acc.currency === 'USD' ? amt : (r ? amt / r.rate : null);
     const cat = byId('expense_categories', v('e_c'));
+    if (!catAllowed(cat)) return mErr('هذا البند يصرفه المدير فقط');
     const e = await add('expenses', { location_id: L, date: d, category_id: cat.id, amount: amt, account_id: acc.id, currency: acc.currency, rate: r?.rate || null, amount_sdg: round(sdg, 'SDG'), amount_usd: usd == null ? null : round(usd, 'USD'), note: v('e_n').trim(), photo: S.photo, status: 'active' });
     await addMove({ account_id: acc.id, location_id: L, date: d, amount: -amt, type: 'expense', ref_id: e.id, note: cat.name + (e.note ? ' — ' + e.note : '') });
     return true;

@@ -170,6 +170,12 @@ async function migrateShared() {
   for (const a of old) await put('cash_accounts', { ...a, active: false, merged_into: map[a.id] });
 }
 const cats = () => D('expense_categories').filter(c => c.active !== false).sort((a, b) => a.order - b.order);
+// بنود صرف للمدير وحده (الرواتب ونسب المهندسين): لا تظهر للموظف في نموذج المصروف
+const MGR_CATS = ['رواتب', 'أجرة مهندس'];
+const catAllowed = c => !!c && (isMgr() || !c.mgr_only);
+async function ensureCatFlags() {   // مرة واحدة للبيانات القديمة: تعليم الرواتب ونسب المهندسين كبنود للمدير
+  for (const c of D('expense_categories')) if (c.mgr_only === undefined && MGR_CATS.includes(c.name)) await put('expense_categories', { ...c, mgr_only: true });
+}
 
 function rateFor(date) {
   const r = D('exchange_rates').filter(x => x.date <= date)

@@ -37,7 +37,7 @@ async function seedDemo() {
   const [L1, L2, L3, WH] = L;
   const emp = {};
   for (const [n, l] of [['عمر', L1], ['ياسر', L2], ['مصطفى', L3]]) emp[l.id] = await A('users', { name: n, role: 'employee', location_id: l.id, pin: await hashPin('1111'), active: true });
-  for (let i = 0; i < SEED_CATS.length; i++) await A('expense_categories', { name: SEED_CATS[i], order: i, active: true });
+  for (let i = 0; i < SEED_CATS.length; i++) await A('expense_categories', { name: SEED_CATS[i], order: i, active: true, mgr_only: MGR_CATS.includes(SEED_CATS[i]) });
   for (let i = 0; i < SEED_ITEM_CATS.length; i++) await A('item_categories', { ...SEED_ITEM_CATS[i], order: i, active: true });
   for (let k = -30; k <= 0; k++) { at(day(k), 7); await A('exchange_rates', { date: day(k), rate: Math.round((2540 + (k + 30) * 3.6) / 5) * 5 }); }
   const rateOn = d => rateFor(d).rate;
@@ -251,7 +251,7 @@ async function seedDemo() {
       if (rnd() < 0.7) await expense(l, d, 'وقود مولد', ri(15, 45) * 1000, 'جازولين للمولد');
       if (rnd() < 0.3) await expense(l, d, 'ترحيل ونقل', ri(20, 80) * 1000, 'ترحيل بضاعة لزبون');
       if (rnd() < 0.4) await expense(l, d, 'ضيافة', ri(5, 15) * 1000, 'شاي وماء');
-      if (k === -5) { await expense(l, d, 'إيجار', 900000, 'إيجار الشهر', 'bankak'); await expense(l, d, 'رواتب', 1200000, 'رواتب العمال', 'bankak'); }
+      if (k === -5) { const u0 = S.user; S.user = mgr; await expense(l, d, 'إيجار', 900000, 'إيجار الشهر', 'bankak'); await expense(l, d, 'رواتب', 1200000, 'رواتب العمال', 'bankak'); S.user = u0; }
       if (k === -9) await expense(l, d, 'كهرباء واتصالات', ri(40, 90) * 1000, 'رصيد وإنترنت');
     }
     // عروض الأسعار
